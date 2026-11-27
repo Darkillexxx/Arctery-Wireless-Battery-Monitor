@@ -1,0 +1,51 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Project checks (strings, icons, version)
+        run: python tools/lint.py
+      - name: Build
+        shell: cmd
+        run: |
+          call build.cmd < nul
+          if not exist bin\Arctery.exe (type bin\build.log & exit /b 1)
+      - name: Package
+        shell: pwsh
+        run: |
+          $ver = [regex]::Match((Get-Content src\AssemblyInfo.cs -Raw), 'AssemblyInformationalVersion\("([^"]+)"\)').Groups[1].Value
+          New-Item -ItemType Directory pkg | Out-Null
+          Copy-Item bin\Arctery.exe, bin\Arctery.exe.config, README.md, LICENSE, THIRD-PARTY-NOTICES.md, uninstall.cmd pkg\
+          Compress-Archive pkg\* "Arctery-$ver.zip"
+          (Get-FileHash "Arctery-$ver.zip" -Algorithm SHA256).Hash.ToLower() + "  Arctery-$ver.zip" | Out-File -Encoding ascii "Arctery-$ver.zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Arctery
+          path: Arctery-*.zip*
+
+  release:
+    # only for a published release: attach the zip and its checksum
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Arctery
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" Arctery-*.zip Arctery-*.zip.sha256 --clobber --repo "${{ github.repository }}"

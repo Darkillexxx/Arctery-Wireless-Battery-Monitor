@@ -1,0 +1,46 @@
+# Icon gallery for the device editor. Regenerate with: python tools/gen_icons.py <node_modules folder>
+# A line "[group]" starts a group (its title is the i18n key grp.<group>); then ids "pack:name", any number per line.
+# Packs: lucide, tabler (stroke); tablerf, material, materialf, phosphor, phosphorf, fluentui, fluentuif, mdi (filled shapes).
+
+[mouse]
+material:mouse materialf:mouse phosphor:mouse-simple phosphorf:mouse-simple phosphor:mouse phosphorf:mouse
+mdi:mouse-outline mdi:mouse mdi:mouse-variant mdi:mouse-bluetooth lucide:mouse tabler:mouse tablerf:mouse tabler:mouse-2
+
+
+[keyboard]
+material:keyboard materialf:keyboard material:keyboard_alt materialf:keyboard_alt fluentui:keyboard fluentuif:keyboard
+phosphor:keyboard phosphorf:keyboard mdi:keyboard-outline mdi:keyboard mdi:keyboard-variant tabler:keyboard tablerf:keyboard
+lucide:keyboard fluentui:desktop_keyboard fluentuif:desktop_keyboard
+
+[audio]
+material:headphones materialf:headphones material:headset_mic materialf:headset_mic fluentui:headphones fluentuif:headphones
+fluentui:headset fluentuif:headset phosphor:headphones phosphorf:headphones phosphor:headset phosphorf:headset
+mdi:headphones mdi:headset lucide:headphones lucide:headset tabler:headphones tablerf:headphones tabler:headset
+material:earbuds mdi:earbuds-outline mdi:earbuds lucide:earbuds tabler:device-airpods
+
+[gamepad]
+material:sports_esports materialf:sports_esports phosphor:game-controller phosphorf:game-controller
+fluentui:xbox_controller fluentuif:xbox_controller fluentui:games fluentuif:games mdi:controller
+mdi:gamepad-variant-outline mdi:gamepad-variant mdi:controller-classic-outline mdi:controller-classic
+material:videogame_asset materialf:videogame_asset lucide:gamepad-2 lucide:gamepad tabler:device-gamepad-2
+tablerf:device-gamepad-2 tabler:device-gamepad material:joystick phosphor:joystick lucide:joystick
+
+[speaker]
+material:speaker materialf:speaker phosphor:speaker-hifi phosphorf:speaker-hifi fluentui:speaker_box mdi:speaker
+mdi:speaker-wireless fluentui:speaker_bluetooth lucide:speaker tabler:device-speaker material:mic materialf:mic
+fluentui:mic fluentuif:mic phosphor:microphone mdi:microphone lucide:mic tabler:microphone
+
+[other]
+material:watch materialf:watch fluentui:smartwatch phosphor:watch mdi:watch lucide:watch tabler:device-watch
+fluentui:phone phosphor:device-mobile mdi:cellphone lucide:smartphone fluentui:tablet mdi:tablet lucide:tablet
+fluentui:laptop phosphor:laptop lucide:laptop phosphor:monitor lucide:monitor lucide:tv
+material:stylus fluentui:pen phosphor:pen mdi:pen lucide:pen-tool material:tv_remote mdi:remote tabler:device-remote
+fluentui:headset_vr mdi:webcam lucide:webcam fluentui:camera lucide:camera mdi:printer lucide:printer
+fluentui:bluetooth lucide:bluetooth lucide:usb lucide:battery-full lucide:zap
+
+[symbols]
+lucide:bot lucide:ghost lucide:skull lucide:crown lucide:gem lucide:heart phosphorf:heart lucide:star phosphorf:star
+lucide:sparkles lucide:flame lucide:sun lucide:moon lucide:cloud lucide:leaf lucide:coffee lucide:pizza lucide:cat
+lucide:dog lucide:rabbit lucide:fish lucide:swords lucide:shield lucide:target lucide:crosshair lucide:trophy
+lucide:puzzle lucide:dice-5 lucide:rocket lucide:plane lucide:car lucide:bike lucide:house lucide:briefcase
+lucide:lightbulb lucide:key lucide:lock lucide:anchor

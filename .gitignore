@@ -1,0 +1,13 @@
+bin/
+obj/
+pkg/
+_old/
+.vs/
+*.user
+*.log
+*.zip
+*.tmp
+__pycache__/
+node_modules/
+deploy.request
+dev-watch.stop

@@ -1,0 +1,385 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+
+namespace Arctery
+{
+    // ------------------------------------------------------------------ charge history and estimates
+
+    public class HistoryFile
+    {
+        // a sample is packed into a long: unix_seconds * 512 + (charging ? 256 : 0) + percent
+        public Dictionary<string, List<long>> S { get; set; }
+        public Dictionary<string, double> Drain { get; set; }  // learned discharge rate, %/h
+        public Dictionary<string, double> Charge { get; set; } // learned charge rate, %/h
+        public Dictionary<string, long> Imported { get; set; } // how many bytes of vendor logs have already been parsed
+
+        public HistoryFile()
+        {
+            S = new Dictionary<string, List<long>>();
+            Imported = new Dictionary<string, long>();
+            Drain = new Dictionary<string, double>();
+            Charge = new Dictionary<string, double>();
+        }
+    }
+
+    public struct HistSample
+    {
+        public long T;
+        public int P;
+        public bool C;
+    }
+
+    static class History
+    {
+        static HistoryFile fd = new HistoryFile();
+        static readonly object gate = new object(); // history is also extended from a background thread (Razer log import)
+        static bool dirty;
+        static DateTime lastSave = DateTime.UtcNow;
+        internal static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        const long KeepSeconds = 10 * 24 * 3600; // a week on the daily chart + margin
+
+        static string FilePath { get { return Path.Combine(Log.Dir, "history.json"); } }
+
+        public static long Now() { return (long)(DateTime.UtcNow - Epoch).TotalSeconds; }
+
+        static HistSample Unpack(long v)
+        {
+            var s = new HistSample();
+            s.T = v >> 9;
+            s.P = (int)(v & 255);
+            s.C = ((v >> 8) & 1) == 1;
+            return s;
+        }
+
+        public static void Load()
+        {
+            try
+            {
+                {
+                    var ser = new JavaScriptSerializer();
+                    ser.MaxJsonLength = int.MaxValue;
+                    var f = SafeFile.Read(FilePath, t => ser.Deserialize<HistoryFile>(t), "History");
+                    if (f != null)
+                    {
+                        if (f.S == null) f.S = new Dictionary<string, List<long>>();
+                        if (f.Drain == null) f.Drain = new Dictionary<string, double>();
+                        if (f.Charge == null) f.Charge = new Dictionary<string, double>();
+                        if (f.Imported == null) f.Imported = new Dictionary<string, long>();
+                        // the app was not running since the last save — mark that as a gap,
+                        // otherwise the chart would "extend" the previous state (e.g. charging) over all that time
+                        long savedAt = (long)((File.Exists(FilePath) ? File.GetLastWriteTimeUtc(FilePath) : DateTime.UtcNow) - Epoch).TotalSeconds;
+                        foreach (var l in f.S.Values) DropBursts(l);
+                        foreach (var l in f.S.Values)
+                        {
+                            if (l == null || l.Count == 0) continue;
+                            var last = Unpack(l[l.Count - 1]);
+                            if (last.P != Offline && savedAt > last.T) l.Add(savedAt * 512 + Offline);
+                        }
+                        fd = f;
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Write("History load: " + ex.Message); }
+        }
+
+        // Older files can hold the burst Store now filters out (100%, 99%, 98%... one a second after a cable
+        // was pulled). A level that changed again within 5 seconds was never real: it is dropped.
+        static void DropBursts(List<long> l)
+        {
+            if (l == null || l.Count < 3) return;
+            var keep = new List<long>(l.Count);
+            for (int i = 0; i < l.Count; i++)
+            {
+                var a = Unpack(l[i]);
+                if (i > 0 && i + 1 < l.Count && a.P != Offline)
+                {
+                    var b = Unpack(l[i + 1]);
+                    if (b.P != Offline && b.P != a.P && b.T - a.T < 5) continue;
+                }
+                keep.Add(l[i]);
+            }
+            if (keep.Count != l.Count) { l.Clear(); l.AddRange(keep); }
+        }
+
+        public static void Save(bool force)
+        {
+            lock (gate)
+            {
+                if (!dirty) return;
+                if (!force && (DateTime.UtcNow - lastSave).TotalMinutes < 2) return; // the file is tiny — save often so history is not lost
+                try
+                {
+                    var ser = new JavaScriptSerializer();
+                    ser.MaxJsonLength = int.MaxValue;
+                    SafeFile.Write(FilePath, ser.Serialize(fd));
+                    dirty = false;
+                    lastSave = DateTime.UtcNow;
+                }
+                catch (Exception ex) { Log.Write("History save: " + ex.Message); }
+            }
+        }
+
+        // "Device disconnected" marker — percent 127 (real values are 0…100).
+        public const int Offline = 127;
+
+        // Only changes of level, charging mode and connection are recorded — a few dozen samples a day.
+        public static void Record(DeviceState d)
+        {
+            lock (gate)
+            {
+                List<long> l;
+                fd.S.TryGetValue(d.Key, out l);
+                if (!d.Connected)
+                {
+                    // disconnected — add a marker so the chart shows a gap instead of a "frozen" level
+                    if (l != null && l.Count > 0 && Unpack(l[l.Count - 1]).P != Offline)
+                    {
+                        l.Add(Now() * 512 + Offline);
+                        dirty = true;
+                    }
+                    return;
+                }
+                if (d.Percent < 0) return;
+                if (l == null)
+                {
+                    l = new List<long>();
+                    fd.S[d.Key] = l;
+                }
+                if (l.Count > 0)
+                {
+                    var last = Unpack(l[l.Count - 1]);
+                    if (last.P == d.Percent && last.C == d.Charging) return;
+                }
+                long now = Now();
+                l.Add(now * 512 + (d.Charging ? 256 : 0) + Math.Max(0, Math.Min(100, d.Percent)));
+                int cut = 0;
+                while (cut < l.Count && now - (l[cut] >> 9) > KeepSeconds) cut++;
+                if (l.Count - cut > 4000) cut = l.Count - 4000;
+                if (cut > 0) l.RemoveRange(0, cut);
+                dirty = true;
+                Learn(d.Key, l, d.Charging);
+            }
+        }
+
+        // Samples in [from, to) plus the last sample before the interval (with its real time).
+        public static List<HistSample> Range(string key, long from, long to)
+        {
+            lock (gate)
+            {
+                var res = new List<HistSample>();
+                List<long> l;
+                if (key == null || !fd.S.TryGetValue(key, out l)) return res;
+                HistSample before = new HistSample();
+                bool hasBefore = false;
+                foreach (var v in l)
+                {
+                    var s = Unpack(v);
+                    if (s.T < from) { before = s; hasBefore = true; continue; }
+                    if (s.T >= to) break;
+                    if (res.Count == 0 && hasBefore) { res.Add(before); hasBefore = false; }
+                    res.Add(s);
+                }
+                if (res.Count == 0 && hasBefore) res.Add(before);
+                return res;
+            }
+        }
+
+        public static List<HistSample> Get(string key, double hours)
+        {
+            lock (gate)
+            {
+                var res = new List<HistSample>();
+                List<long> l;
+                if (key == null || !fd.S.TryGetValue(key, out l)) return res;
+                long t0 = Now() - (long)(hours * 3600);
+                int startIdx = -1;
+                for (int i = 0; i < l.Count; i++)
+                {
+                    var s = Unpack(l[i]);
+                    if (s.T >= t0)
+                    {
+                        // the sample before the window — so the chart starts at the right level
+                        if (res.Count == 0 && i > 0) { var prev = Unpack(l[i - 1]); prev.T = t0; res.Add(prev); }
+                        res.Add(s);
+                        if (startIdx < 0) startIdx = i;
+                    }
+                }
+                if (res.Count == 0 && l.Count > 0) { var lastS = Unpack(l[l.Count - 1]); lastS.T = t0; res.Add(lastS); }
+                return res;
+            }
+        }
+
+        // Current "session": consecutive samples in one mode with a monotonic change.
+        static bool Session(List<long> l, bool charging, out HistSample a, out HistSample b)
+        {
+            a = new HistSample();
+            b = new HistSample();
+            if (l.Count < 2) return false;
+            int i = l.Count - 1;
+            b = Unpack(l[i]);
+            if (b.C != charging || b.P == Offline) return false;
+            int j = i;
+            while (j > 0)
+            {
+                var prev = Unpack(l[j - 1]);
+                var cur = Unpack(l[j]);
+                if (prev.C != charging || prev.P == Offline) break;
+                if (charging ? prev.P > cur.P : prev.P < cur.P) break;
+                j--;
+            }
+            a = Unpack(l[j]);
+            return Math.Abs(b.P - a.P) >= 2 && b.T - a.T >= 1200;
+        }
+
+        static void Learn(string key, List<long> l, bool charging)
+        {
+            HistSample a, b;
+            if (!Session(l, charging, out a, out b)) return;
+            double rate = Math.Abs(b.P - a.P) / ((b.T - a.T) / 3600.0);
+            if (rate <= 0 || double.IsInfinity(rate) || double.IsNaN(rate)) return;
+            var dict = charging ? fd.Charge : fd.Drain;
+            double old;
+            dict[key] = dict.TryGetValue(key, out old) ? old * 0.7 + rate * 0.3 : rate;
+        }
+
+        // "≈ 14 h" until empty or "≈ 40 min" until full; null — not enough data yet.
+        public static string Estimate(DeviceState d)
+        {
+            lock (gate)
+            {
+                if (d == null || !d.Connected || d.Percent < 0) return null;
+                if (d.Charging && d.Percent >= 100) return null;
+                List<long> l;
+                fd.S.TryGetValue(d.Key, out l);
+                double rate = 0;
+                long lastChange = Now();
+                HistSample a, b;
+                if (l != null && Session(l, d.Charging, out a, out b))
+                {
+                    rate = Math.Abs(b.P - a.P) / ((b.T - a.T) / 3600.0);
+                    lastChange = b.T;
+                }
+                else
+                {
+                    double learned;
+                    if ((d.Charging ? fd.Charge : fd.Drain).TryGetValue(d.Key, out learned)) rate = learned;
+                    if (l != null && l.Count > 0) lastChange = Unpack(l[l.Count - 1]).T;
+                }
+                if (rate <= 0.01) return null;
+                double hours = (d.Charging ? 100 - d.Percent : d.Percent) / rate;
+                hours -= (Now() - lastChange) / 3600.0;
+                if (hours < 0.05) hours = 0.05;
+                return Format(hours);
+            }
+        }
+
+        // Charging is "carried" without new samples for at most this long: while a device charges, the percent rises
+        // every few minutes. A long silence means there was no data (the app was not running, etc.).
+        public const long ChargeHoldSec = 40 * 60;
+
+        // When the last charge ended and up to what percent. false — none, or charging right now.
+        public static bool LastCharged(string key, out int pct, out long endedAt)
+        {
+            lock (gate)
+            {
+                pct = 0; endedAt = 0;
+                List<long> l;
+                if (key == null || !fd.S.TryGetValue(key, out l)) return false;
+                for (int i = l.Count - 1; i >= 0; i--)
+                {
+                    var s = Unpack(l[i]);
+                    if (!s.C || s.P == Offline) continue;
+                    if (i == l.Count - 1 && (s.P >= 100 || Now() - s.T < ChargeHoldSec)) return false; // charging right now
+                    pct = s.P;
+                    endedAt = i + 1 < l.Count ? Unpack(l[i + 1]).T : s.T + ChargeHoldSec;
+                    if (s.P < 100 && endedAt - s.T > ChargeHoldSec) { endedAt = s.T; return true; } // after a gap — the last known sample
+                    // some apps drop "charging" early while the level is still rising —
+                    // take the level it reached before it started to fall
+                    for (int j = i + 1; j < l.Count; j++)
+                    {
+                        var n = Unpack(l[j]);
+                        if (n.P == Offline || n.P < pct) break;
+                        if (n.P > pct) { pct = n.P; endedAt = n.T; }
+                    }
+                    return true;
+                }
+                return false;
+            }
+        }
+
+        // ---- import from vendor app logs (e.g. Razer Synapse logs every charge change)
+
+        // A device got a new, more precise key (e.g. a DualSense now known by its serial): its history moves along.
+        public static void Rename(string from, string to)
+        {
+            lock (gate)
+            {
+                List<long> l;
+                if (fd.S.TryGetValue(from, out l) && !fd.S.ContainsKey(to)) { fd.S[to] = l; fd.S.Remove(from); dirty = true; }
+                double v;
+                if (fd.Drain.TryGetValue(from, out v) && !fd.Drain.ContainsKey(to)) { fd.Drain[to] = v; fd.Drain.Remove(from); }
+                if (fd.Charge.TryGetValue(from, out v) && !fd.Charge.ContainsKey(to)) { fd.Charge[to] = v; fd.Charge.Remove(from); }
+            }
+        }
+
+        public static long ImportedOffset(string file)
+        {
+            lock (gate) { long v; return fd.Imported.TryGetValue(file, out v) ? v : -1; }
+        }
+
+        public static void SetImported(string file, long offset)
+        {
+            lock (gate) { fd.Imported[file] = offset; dirty = true; }
+        }
+
+        // Add states learned after the fact. Existing samples are kept,
+        // repeats (the same level and mode in a row) are removed.
+        public static void Backfill(string key, List<HistSample> states)
+        {
+            if (key == null || states == null || states.Count == 0) return;
+            lock (gate)
+            {
+                List<long> l;
+                if (!fd.S.TryGetValue(key, out l)) { l = new List<long>(); fd.S[key] = l; }
+                long now = Now();
+                var all = new List<KeyValuePair<int, HistSample>>();
+                foreach (var v in l) all.Add(new KeyValuePair<int, HistSample>(0, Unpack(v)));
+                foreach (var st in states)
+                    if (st.T <= now && now - st.T <= KeepSeconds && st.P >= 0 && st.P <= 100) all.Add(new KeyValuePair<int, HistSample>(1, st));
+                var sorted = all.OrderBy(x => x.Value.T).ThenBy(x => x.Key).Select(x => x.Value).ToList();
+                var res = new List<long>();
+                HistSample prev = new HistSample();
+                bool has = false;
+                foreach (var x in sorted)
+                {
+                    if (has && x.P == prev.P && x.C == prev.C) continue;
+                    if (now - x.T > KeepSeconds) continue;
+                    res.Add(x.T * 512 + (x.C ? 256 : 0) + x.P);
+                    prev = x;
+                    has = true;
+                }
+                fd.S[key] = res;
+                dirty = true;
+            }
+        }
+
+        public static string Format(double hours)
+        {
+            if (hours < 1) return L.F("t.min", Math.Max(1, (int)Math.Round(hours * 60)));
+            if (hours < 10)
+            {
+                int h = (int)hours;
+                int m = (int)Math.Round((hours - h) * 60);
+                if (m == 60) { h++; m = 0; }
+                return m > 0 ? L.F("t.hm", h, m) : L.F("t.h", h);
+            }
+            if (hours < 48) return L.F("t.h", (int)Math.Round(hours));
+            return L.F("t.d", (int)Math.Round(hours / 24));
+        }
+    }
+}

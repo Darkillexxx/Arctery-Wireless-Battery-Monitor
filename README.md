@@ -1,67 +1,52 @@
 <p align="center">
-  <img src="assets/logo.png" width="104" alt="Arctery logo">
+  <img src="assets/logo.png" width="96" alt="Arctery logo">
 </p>
 
 <h1 align="center">Arctery</h1>
 
 <p align="center">
-  <b>Wireless device battery monitor for Windows.</b><br>
-  The charge of your mouse, keyboard, headset and controller, right on the taskbar.
-</p>
-
-<p align="center">
-  <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download-for%20Windows-2f81f7?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows"></a>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4" alt="Windows 10 and 11">
-  <img src="https://img.shields.io/badge/size-under%201%20MB-3fb950" alt="Under 1 MB">
-  <img src="https://img.shields.io/badge/languages-20-8957e5" alt="20 languages">
-  <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT license">
+  See the battery level of your wireless mouse, keyboard, headset or controller next to the Windows clock.
 </p>
 
 <p align="center">
   <img src="docs/taskbar.png" alt="Arctery on the Windows taskbar: mouse 72 %, headset 25 %" width="640">
 </p>
 
-No more guessing when your mouse is about to die in the middle of a match. Arctery puts a small battery bar
-for every wireless device next to the clock, warns you before a battery runs out, tells you when it is charged,
-and keeps a history so you can see how long a charge really lasts.
+<p align="center">
+  <b><a href="../../releases/latest">Download for Windows 10 and 11</a></b> · no installer, under 1 MB
+</p>
+
+## Works with
+
+| Devices | What it needs |
+|---|---|
+| Bluetooth mice, keyboards, earbuds, headphones and gamepads of any brand, if Windows Settings shows their battery | Nothing, built in |
+| Headsets with a USB receiver by Audeze, Corsair, HyperX, Jabra, Lenovo, Logitech, Plantronics, Sony, SteelSeries and others | The free [HeadsetControl](https://github.com/Sapd/HeadsetControl), set up from Arctery's settings |
+| USB devices that report their battery through standard HID reports | Nothing, built in |
+| Xbox controllers and controllers that work like one | Nothing, built in |
+| PlayStation DualSense and DualSense Edge, over USB or Bluetooth | Nothing, built in |
+| Logitech G mice, keyboards and headsets | G HUB running |
+| Razer mice, keyboards and headsets | Synapse 3 or 4 running |
+
+Your device is not listed? See [what to do](#my-device-is-not-shown).
+
+## What it does
+
+- Shows an icon, the percent and a charge bar for each device on the taskbar. You can move the bar along the taskbar
+  or use tray icons instead.
+- Notifies you when a battery drops to 20 % and to 5 %, and when a device is charged to the level you pick
+  (80 to 100 %). While something runs full screen, such as a game or a presentation, notifications wait until you are back.
+- Keeps a 24 hour and 7 day history: how much was used, how long it charged, when it was last charged.
+- Estimates how long a battery will last once there is enough history for that device.
+- Lets you pick an icon for each device from about 170, or use your own text or picture, and choose its color.
+- Interface in 20 languages, with keyboard navigation and screen reader labels.
+- Works offline. No account, no telemetry; settings and history stay in `%APPDATA%\Arctery`.
 
 <p align="center">
   <img src="docs/flyout.png" alt="Quick overview of all devices" width="380">
   &nbsp;
   <img src="docs/chart.png" alt="Battery usage for the last 24 hours" width="420">
 </p>
-
-## Works with
-
-| | Devices | How Arctery reads them |
-|---|---|---|
-| 🖱️ | **Logitech G** mice, keyboards, headsets | through G HUB, updates instantly |
-| 🐍 | **Razer** mice, keyboards, headsets | through Synapse 3 and 4 |
-| 🎮 | **PlayStation DualSense** and DualSense Edge | directly, over USB or Bluetooth |
-| 🎮 | **Xbox controllers** and controllers that work like one | through Windows |
-| 🎧 | **Wireless headsets** by SteelSeries, HyperX, Corsair, Sony, Jabra, Audeze, Lenovo, Plantronics and more | with the free [HeadsetControl](https://github.com/Sapd/HeadsetControl), one click to set up |
-| 📡 | **Any Bluetooth device** whose battery Windows knows (earbuds, mice, keyboards, gamepads) | through Windows |
-| 🔌 | **Other USB receivers** that report the battery the standard way | directly |
-
-Your device is not listed? See [what to do](#my-device-is-not-shown).
-
-## Features
-
-- **Taskbar bar** with an icon, the percent and a charge bar for each device. Drag it wherever you like on the taskbar,
-  or use tray icons instead.
-- **Notifications** when a battery is low (20 %), critical (5 %) and charged. Pick your own charge limit from
-  80 to 100 % to keep the battery healthy. While a game or a presentation runs full screen, notifications wait
-  until you are back.
-- **Battery history** for the last 24 hours and 7 days: how much was used, how long it charged, when it was last charged.
-- **Time left** estimate for every device, learned from how you actually use it.
-- **Make it yours:** about 170 icons or your own text or picture, icon colors, the size and look of the bar,
-  three battery colors like on a phone.
-- **20 languages**, dark interface, keyboard navigation, screen reader labels.
-- **Light:** under 1 MB, no installer needed, almost no CPU. The bar redraws only when a value changes.
-- **Private:** no internet, no account, no telemetry. Everything stays on your PC.
 
 <p align="center">
   <img src="docs/devices.png" alt="Devices page: icon, color and name of every device" width="820">
@@ -98,28 +83,21 @@ or turn off "Start with Windows" and delete the folder.
 <summary><b>My device is not shown</b></summary>
 
 <a name="my-device-is-not-shown"></a>
-- **Logitech or Razer:** G HUB or Synapse has to be installed and running.
 - **A headset with a USB receiver:** open Settings → General → Data sources and click **Download** next to
   "Headsets with a receiver". Put `headsetcontrol.exe` into the folder that opens. Arctery finds it within a minute.
 - **Bluetooth:** if Windows Settings → Bluetooth & devices shows no battery for it, the device does not report one.
 - **A budget mouse or keyboard with its own receiver:** many of them use a private protocol, and some never send
   the battery at all. [Open an issue](../../issues/new) with the device name and the vendor and product id from
   Device Manager (Properties → Details → Hardware Ids). Support for more devices is added from such reports.
+- **Logitech or Razer:** G HUB or Synapse has to be installed and running.
 </details>
 
 <details>
-<summary><b>Does it slow down games?</b></summary>
+<summary><b>How much does it use?</b></summary>
 
-No. The bar is redrawn only when a value changes. The charging animation runs only while something charges and
-pauses during full-screen games. Logitech and Razer push their changes; everything else is checked about once
-a minute on one background thread.
-</details>
-
-<details>
-<summary><b>Does it send anything anywhere?</b></summary>
-
-No. Arctery has no internet access, no account and no telemetry. It talks only to programs on your own PC.
-Settings, history and the log are in `%APPDATA%\Arctery`.
+On the developer's PC with three devices it uses about 37 MB of memory and stays near 0 % CPU (Settings → About
+shows the current numbers on yours). The bar is redrawn only when a value changes, and the charging animation runs
+only while something charges.
 </details>
 
 <details>
@@ -133,13 +111,13 @@ these four values so the low and critical notifications still come at the right 
 
 | Source | How | Updates |
 |---|---|---|
+| Bluetooth | Windows device properties, the battery shown in Settings → Bluetooth & devices | about once a minute |
+| USB devices | Standard HID usages: Battery Strength (Generic Device Controls) or Absolute State Of Charge and Remaining Capacity (Battery System). Devices another source covers and Bluetooth devices are skipped, so nothing shows twice | every 30 to 60 seconds |
+| Headsets | `headsetcontrol -b -o json`, run hidden. HeadsetControl is a separate GPL program and is not included; Arctery only runs it when you have it | every minute |
+| Xbox | XInput battery information | every 30 seconds |
+| DualSense | HID input and feature reports, USB and Bluetooth | every 15 seconds |
 | Logitech | G HUB's local websocket (`ws://127.0.0.1:9010`), the same channel the G HUB window uses | instantly |
 | Razer | Synapse log files; charges from while Arctery was not running are imported from them | within seconds |
-| DualSense | HID input and feature reports, USB and Bluetooth | every 15 seconds |
-| Bluetooth | Windows device properties, the battery shown in Settings → Bluetooth & devices | about once a minute |
-| Xbox | XInput battery information | every 30 seconds |
-| USB receivers | Standard HID usages: Battery Strength (Generic Device Controls) or Absolute State Of Charge and Remaining Capacity (Battery System). Devices another source covers and Bluetooth devices are skipped, so nothing shows twice | every 30 to 60 seconds |
-| Headsets | `headsetcontrol -b -o json`, run hidden. HeadsetControl is a separate GPL program and is not included; Arctery only runs it when you have it | every minute |
 
 A glitch filter ignores readings that jump by more than a percent and do not hold for 15 seconds
 (some receivers briefly report 100 % right after the cable is pulled).
@@ -181,4 +159,3 @@ Material Design Icons by Pictogrammers (Apache 2.0), Lucide (ISC) and Tabler Ico
 All product and company names are trademarks of their respective owners. Arctery is an independent project, not
 affiliated with or endorsed by any of them; the names only say which devices and software Arctery works with.
 
-*Arctery* = arc + battery: the icon is a charge gauge whose arcs fill up like the batteries of your devices.

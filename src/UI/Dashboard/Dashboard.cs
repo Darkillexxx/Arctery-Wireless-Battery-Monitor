@@ -24,7 +24,7 @@ namespace Arctery
         // "Devices" page
         StackPanel listStack, editStack;
         readonly Dictionary<string, DeviceCard> cards = new Dictionary<string, DeviceCard>();
-        string listSig = "";
+        string listSig = null;   // null: the list was never built, so an empty list still gets built (and hides the editor)
         string selKey;
         DeviceCard headCard;
         HistoryChart chart;
@@ -235,7 +235,7 @@ namespace Arctery
                 pages.Clear();
                 cards.Clear();
                 editorControls.Clear();
-                listSig = "";
+                listSig = null;
                 selKey = null;
                 preview = null;
                 statsRow = null;
@@ -1018,6 +1018,10 @@ namespace Arctery
             st.Controls.Add(new SectionLabel(L.T("sec.usage")));
             statsRow = Row("lucide:activity", L.T("about.res"), L.T("about.measuring"), null);
             st.Controls.Add(statsRow);
+            st.Controls.Add(new SectionLabel(L.T("sec.help")));
+            var report = new FlatButton(L.T("btn.report"), false, "lucide:file-text");
+            report.Click += (o, e) => DeviceReport.CreateAndShow();
+            st.Controls.Add(Row("lucide:flag", L.T("about.report"), L.T("about.report.desc"), report));
             st.Controls.Add(new SectionLabel(L.T("sec.credits")));
             st.Controls.Add(Row("lucide:sparkles", L.T("about.icons"),
                 "Material Symbols, Phosphor, Fluent UI, Pictogrammers, Lucide, Tabler", null));

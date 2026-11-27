@@ -87,8 +87,9 @@ or turn off "Start with Windows" and delete the folder.
   "Headsets with a receiver". Put `headsetcontrol.exe` into the folder that opens. Arctery finds it within a minute.
 - **Bluetooth:** if Windows Settings → Bluetooth & devices shows no battery for it, the device does not report one.
 - **A budget mouse or keyboard with its own receiver:** many of them use a private protocol, and some never send
-  the battery at all. [Open an issue](../../issues/new) with the device name and the vendor and product id from
-  Device Manager (Properties → Details → Hardware Ids). Support for more devices is added from such reports.
+  the battery at all. Open Settings → About → **Create report** and attach the file to a
+  [new issue](../../issues/new) with the device name. The report lists what Windows knows about your devices
+  (no serial numbers or Bluetooth addresses), which is what's needed to add support.
 - **Logitech or Razer:** G HUB or Synapse has to be installed and running.
 </details>
 

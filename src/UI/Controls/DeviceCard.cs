@@ -44,6 +44,7 @@ namespace Arctery
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = Prep(e);
+            if (Key == null) return;   // nothing selected yet
             var st = TrayApp.Settings;
             var ds = st.For(Key);
             var d = State;

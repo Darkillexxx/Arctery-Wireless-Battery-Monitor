@@ -51,13 +51,17 @@ namespace Arctery
 
         public static bool UserBusy() { int st = State(); return st == 1 || st == 2 || st == 3 || st == 4 || st == 7; }
 
-        public static void Show(string title, string text, string icon, Color tint, bool sound)
+        // what a click on the card does besides closing it (opening the update, for example)
+        public Action Clicked;
+
+        public static Toast Show(string title, string text, string icon, Color tint, bool sound)
         {
             var t = new Toast(title, text, icon, tint);
             open.Add(t);
             t.Restack(true);
             t.Show();
             if (sound) try { SystemSounds.Exclamation.Play(); } catch { }
+            return t;
         }
 
         // for UI snapshots: the card drawn into a picture, never shown
@@ -187,6 +191,9 @@ namespace Arctery
         {
             base.OnMouseClick(e);
             if (!closing) { closing = true; hideAt = DateTime.Now; }
+            var c = Clicked;
+            Clicked = null;
+            if (c != null) try { c(); } catch (Exception ex) { Log.Write("Toast click: " + ex.Message); }
         }
 
         protected override void Dispose(bool disposing)

@@ -77,6 +77,7 @@ namespace Arctery
         public bool UseHeadsetControl { get; set; }  // headsets through HeadsetControl, when it is installed
         public bool CheckUpdates { get; set; }       // ask GitHub for a new release twice a day
         public long LastUpdateCheck { get; set; }    // UTC ticks
+        public string UpdateNotified { get; set; }   // the version the "update available" notification was shown for
         public string Language { get; set; }     // "" — system language
         public Dictionary<string, DeviceSettings> Devices { get; set; }
 

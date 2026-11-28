@@ -129,7 +129,7 @@ namespace Arctery
             if (!TestMode)
             {
                 Updater.Start();
-                Updater.Changed += () => { if (ui != null) ui.Post(_ => { if (mainIcon != null) mainIcon.ContextMenuStrip = BuildMenu(null); }, null); };
+                Updater.Changed += () => { if (ui != null) ui.Post(_ => { if (mainIcon != null) mainIcon.ContextMenuStrip = BuildMenu(null); OfferUpdate(); }, null); };
             }
             if (Program.JustUpdated)
             {
@@ -594,6 +594,22 @@ namespace Arctery
 
         // Our own notification card: Windows balloon tips get silently dropped
         // (Do Not Disturb, notification settings, a freshly created tray icon).
+        // A new version: one notification per version, clicking it opens About with the Update button.
+        // Not while something runs full screen; the next check (or the next start) offers it again.
+        void OfferUpdate()
+        {
+            string v = Updater.Latest;
+            if (v == null || Updater.Installing || v == Settings.UpdateNotified || NobodySees()) return;
+            Settings.UpdateNotified = v;
+            Settings.Save();
+            try
+            {
+                var t = Toast.Show(L.F("upd.available", v), L.T("upd.toast.desc"), "lucide:download", Theme.Accent, false);
+                t.Clicked = () => { OpenSettings(null); if (dashboard != null && !dashboard.IsDisposed) dashboard.ShowPageFor("about"); };
+            }
+            catch (Exception ex) { Log.Write("Toast: " + ex.Message); }
+        }
+
         // could not update in place (no write access, download failed): the release page has the zip
         public void UpdateFailed()
         {

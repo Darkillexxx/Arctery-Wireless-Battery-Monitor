@@ -125,6 +125,19 @@ namespace Arctery
                 t.Start();
             }
             catch (Exception ex) { Log.Write("Show event: " + ex.Message); }
+            uiContext = ui;
+            if (!TestMode)
+            {
+                Updater.Start();
+                Updater.Changed += () => { if (ui != null) ui.Post(_ => { if (mainIcon != null) mainIcon.ContextMenuStrip = BuildMenu(null); }, null); };
+            }
+            if (Program.JustUpdated)
+            {
+                var told = new System.Windows.Forms.Timer();
+                told.Interval = 2500;
+                told.Tick += (s, e) => { told.Stop(); told.Dispose(); Notify(L.F("upd.done", Program.Version), L.T("upd.done.desc"), "lucide:download", Theme.Accent, false); };
+                told.Start();
+            }
             if (!Program.Autostarted && !TestMode)
             {
                 var once = new System.Windows.Forms.Timer();
@@ -308,6 +321,14 @@ namespace Arctery
                     m.Items.Add(it);
                 }
                 if (m.Items.Count > 0) m.Items.Add(new ToolStripSeparator());
+                if (Updater.Latest != null && !Updater.Installing)
+                {
+                    var up = new ToolStripMenuItem(L.F("tray.update", Updater.Latest));
+                    up.Font = new Font(up.Font, FontStyle.Bold);
+                    up.Click += (s2, e2) => Updater.Install(err => { if (uiContext != null) uiContext.Post(_ => UpdateFailed(), null); });
+                    m.Items.Add(up);
+                    m.Items.Add(new ToolStripSeparator());
+                }
                 var fly = new ToolStripMenuItem(L.T("menu.show"));
                 fly.Click += (s2, e2) => ToggleFlyout();
                 m.Items.Add(fly);
@@ -525,6 +546,15 @@ namespace Arctery
             panel.Animate(AnimPhase);
         }
 
+        System.Threading.SynchronizationContext uiContext;
+
+        // the updater has started the new copy: this one closes the same way "Exit" does
+        public void QuitFromAnyThread()
+        {
+            if (uiContext != null) uiContext.Post(_ => ExitAll(), null);
+            else ExitAll();
+        }
+
         void ExitAll()
         {
             timer.Stop();
@@ -564,6 +594,13 @@ namespace Arctery
 
         // Our own notification card: Windows balloon tips get silently dropped
         // (Do Not Disturb, notification settings, a freshly created tray icon).
+        // could not update in place (no write access, download failed): the release page has the zip
+        public void UpdateFailed()
+        {
+            Notify(L.T("upd.failed"), L.T("upd.failed.desc"), "lucide:download", Theme.Accent, false);
+            try { Process.Start(Updater.ReleasesPage); } catch { }
+        }
+
         bool Notify(string title, string text, string iconId, Color tint, bool sound)
         {
             try { Toast.Show(title, text, iconId, tint, sound); return true; }

@@ -79,6 +79,11 @@ namespace Arctery
             AddNav("notify", "lucide:bell", L.T("nav.notify"));
             AddNav("general", "lucide:settings", L.T("nav.general"));
             AddNav("about", "lucide:info", L.T("nav.about"));
+            // the updater reports from its own thread
+            Action onUpdate = () => { if (IsHandleCreated && !IsDisposed) BeginInvoke((Action)UpdateUpdateRow); };
+            Updater.Changed += onUpdate;
+            FormClosed += (s, e) => Updater.Changed -= onUpdate;
+            UpdateUpdateRow();
 
             anim = new System.Windows.Forms.Timer();
             anim.Interval = 66;
@@ -931,6 +936,8 @@ namespace Arctery
                 MakeToggle(s.Autostart, v => { s.Autostart = v; Autostart.Apply(v); }, after)));
             st.Controls.Add(Row("lucide:monitor-smartphone", L.T("gen.hide"), null,
                 MakeToggle(s.HideDisconnected, v => s.HideDisconnected = v, after)));
+            st.Controls.Add(Row("lucide:download", L.T("upd.auto"), L.T("upd.auto.desc"),
+                MakeToggle(s.CheckUpdates, v => { s.CheckUpdates = v; if (v) Updater.CheckNow(); }, after)));
 
             st.Controls.Add(new SectionLabel(L.T("sec.sources")));
             // the name says what is switched off; the description shows whether the source is delivering devices right now
@@ -1018,6 +1025,16 @@ namespace Arctery
             st.Controls.Add(new SectionLabel(L.T("sec.usage")));
             statsRow = Row("lucide:activity", L.T("about.res"), L.T("about.measuring"), null);
             st.Controls.Add(statsRow);
+            st.Controls.Add(new SectionLabel(L.T("sec.updates")));
+            updButton = new FlatButton(L.T("upd.check"), false, "lucide:download");
+            updButton.Click += (o, e) =>
+            {
+                if (Updater.Latest != null) Updater.Install(err => { var a = TrayApp.Instance; if (a != null) BeginInvoke((Action)(() => a.UpdateFailed())); });
+                else Updater.CheckNow();
+            };
+            updRow = Row("lucide:download", "", "", updButton);
+            st.Controls.Add(updRow);
+            UpdateUpdateRow();
             st.Controls.Add(new SectionLabel(L.T("sec.help")));
             var report = new FlatButton(L.T("btn.report"), false, "lucide:file-text");
             report.Click += (o, e) => DeviceReport.CreateAndShow();
@@ -1030,6 +1047,38 @@ namespace Arctery
             lic.Click += (o, e) => OpenNotices();
             st.Controls.Add(Row("lucide:scale", L.T("about.lic"), L.T("about.lic.desc"), lic));
             return page;
+        }
+
+        SettingRow updRow;
+        FlatButton updButton;
+
+        // the update row and the dot on About follow the updater (called on this window's thread)
+        void UpdateUpdateRow()
+        {
+            var about = navs.FirstOrDefault(n => (string)n.Tag == "about");
+            bool avail = Updater.Latest != null;
+            if (about != null && about.Badge != avail) { about.Badge = avail; about.Invalidate(); }
+            if (updRow == null || updRow.IsDisposed) return;
+            string title, desc, btn;
+            if (Updater.Installing) { title = L.F("upd.available", Updater.Latest); desc = L.T("upd.installing"); btn = L.T("upd.install"); }
+            else if (avail) { title = L.F("upd.available", Updater.Latest); desc = L.T("upd.available.desc"); btn = L.T("upd.install"); }
+            else
+            {
+                title = L.T("upd.current");
+                long t = TrayApp.Settings.LastUpdateCheck;
+                desc = Updater.Checking ? L.T("upd.checking")
+                     : t > 0 ? L.F("upd.current.desc", Program.Version, new DateTime(t, DateTimeKind.Utc).ToLocalTime().ToString("g", L.Culture))
+                     : L.F("upd.version", Program.Version);
+                btn = L.T("upd.check");
+            }
+            updRow.Title = title;
+            updButton.Text = btn;
+            updButton.Primary = avail;
+            updButton.Enabled = !Updater.Installing && !Updater.Checking;
+            updButton.Width = updButton.PreferredW();
+            updRow.SetDesc(desc);
+            updRow.PerformLayout();
+            updButton.Invalidate();
         }
 
         // The license texts (THIRD-PARTY-NOTICES.md) are built into the exe: written next to the settings and opened.

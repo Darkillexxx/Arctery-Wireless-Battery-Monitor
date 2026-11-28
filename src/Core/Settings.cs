@@ -75,6 +75,8 @@ namespace Arctery
         public bool UseHid { get; set; }             // standard HID battery of USB receivers
         public bool UseXbox { get; set; }            // Xbox controllers through XInput
         public bool UseHeadsetControl { get; set; }  // headsets through HeadsetControl, when it is installed
+        public bool CheckUpdates { get; set; }       // ask GitHub for a new release twice a day
+        public long LastUpdateCheck { get; set; }    // UTC ticks
         public string Language { get; set; }     // "" — system language
         public Dictionary<string, DeviceSettings> Devices { get; set; }
 
@@ -109,6 +111,7 @@ namespace Arctery
             UseHid = true;
             UseXbox = true;
             UseHeadsetControl = true;
+            CheckUpdates = true;
             Language = "";
             Devices = new Dictionary<string, DeviceSettings>();
         }

@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <b><a href="../../releases/latest">Download for Windows 10 and 11</a></b> · no installer, under 1 MB
+  <b><a href="../../releases/latest">Download for Windows 10 and 11</a></b> · no installer, about 1 MB
 </p>
 
 ## Works with
@@ -40,7 +40,10 @@ Your device is not listed? See [what to do](#my-device-is-not-shown).
 - Estimates how long a battery will last once there is enough history for that device.
 - Lets you pick an icon for each device from about 170, or use your own text or picture, and choose its color.
 - Interface in 20 languages, with keyboard navigation and screen reader labels.
-- Works offline. No account, no telemetry; settings and history stay in `%APPDATA%\Arctery`.
+- Updates itself: when a new version is out, Settings → About and the tray menu offer it, and one click installs it
+  and restarts Arctery.
+- No account, no telemetry. The only connection it makes is the update check on GitHub, twice a day, which you
+  can turn off in General. Settings and history stay in `%APPDATA%\Arctery`.
 
 <p align="center">
   <img src="docs/flyout.png" alt="Quick overview of all devices" width="380">

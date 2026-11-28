@@ -18,7 +18,7 @@ echo Building Arctery...
   /win32icon:assets\Arctery.ico ^
   /win32manifest:src\app.manifest ^
   /resource:assets\icons.dat,icons.dat /resource:assets\Arctery.ico,app.ico /resource:assets\logo.png,logo.png /resource:THIRD-PARTY-NOTICES.md,notices.txt ^
-  /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:Accessibility.dll ^
+  /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:Accessibility.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll ^
   /recurse:src\*.cs > bin\build.log 2>&1
 if errorlevel 1 (
   echo.

@@ -9,6 +9,7 @@ namespace Arctery
     {
         public string IconId;
         public bool Selected;
+        public bool Badge;   // a dot at the end: something new on this page (an update)
 
         public NavItem(string icon, string text)
         {
@@ -32,6 +33,11 @@ namespace Arctery
             Color c = Selected ? Theme.Text : (hover ? Theme.Text : Theme.Text2);
             IconLib.Draw(g, IconId, new RectangleF(Theme.P(24), (Height - Theme.P(18)) / 2f, Theme.P(18), Theme.P(18)), Selected ? Theme.Accent : c);
             Theme.DrawText(g, Text, Theme.UiFont(10f, Selected), c, new Rectangle(Theme.P(54), 0, Width - Theme.P(60), Height), TextFormatFlags.VerticalCenter);
+            if (Badge)
+            {
+                float d = Theme.P(8);
+                FillRound(g, new RectangleF(Width - Theme.P(30), (Height - d) / 2f, d, d), d / 2f, Theme.Accent, Color.Empty);
+            }
         }
     }
 }

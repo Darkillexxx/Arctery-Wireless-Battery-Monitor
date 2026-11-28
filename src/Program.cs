@@ -25,6 +25,8 @@ namespace Arctery
 
         // Started by Windows at sign-in (the Run entry passes --autostart), not by the user.
         public static bool Autostarted;
+        // Started by the updater after replacing the exe: no window, a "updated" notification instead.
+        public static bool JustUpdated;
         // Set by a second launch of Arctery: the running copy opens its window.
         public const string ShowEventName = "Arctery_Show_7F3A";
 
@@ -32,6 +34,12 @@ namespace Arctery
         static void Main(string[] args)
         {
             Autostarted = Array.Exists(args, a => string.Equals(a, "--autostart", StringComparison.OrdinalIgnoreCase));
+            JustUpdated = Array.Exists(args, a => a == "--updated");
+            if (JustUpdated)
+            {
+                Autostarted = true;
+                Updater.AfterStart(args);   // the old copy has to exit first, it still holds the single-instance lock
+            }
             bool created;
             using (var mutex = new Mutex(true, "Arctery_SingleInstance_7F3A", out created))
             {

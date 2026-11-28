@@ -25,6 +25,8 @@ namespace Arctery
         // a newer version than this one, or null
         public static volatile string Latest;
         public static volatile bool Checking, Installing;
+        // why the last check failed (no internet, GitHub refused), shown under "Check now"; null when it worked
+        public static volatile string CheckError;
         static string zipUrl, shaUrl;
         // raised on a background thread: listeners switch to their own thread
         public static event Action Changed;
@@ -61,8 +63,8 @@ namespace Arctery
         static WebClient Client()
         {
             // .NET Framework 4.x may still default to old TLS versions that GitHub refuses
-            try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12 | (SecurityProtocolType)12288; }
-            catch { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; }
+            // (TLS 1.2 only: asking for 1.3 breaks connections on Windows builds without it)
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var w = new WebClient();
             w.Headers[HttpRequestHeader.UserAgent] = "Arctery/" + Program.Version;
             w.Encoding = Encoding.UTF8;
@@ -75,6 +77,7 @@ namespace Arctery
             Fire();
             try
             {
+                CheckError = null;
                 string json;
                 using (var w = Client())
                 {
@@ -100,6 +103,11 @@ namespace Arctery
                     Latest = tag;
                 }
                 else Latest = null;
+            }
+            catch (Exception ex)
+            {
+                CheckError = ex is WebException ? "no connection to GitHub" : ex.Message;
+                throw;
             }
             finally
             {

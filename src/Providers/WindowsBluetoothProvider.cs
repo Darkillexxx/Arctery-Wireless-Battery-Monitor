@@ -67,8 +67,11 @@ namespace Arctery
                                           ?? Native.PropString(Native.GetProp(set, ref d, KName));
                             if (isBt)
                             {
-                                // a device can have several Bluetooth nodes (classic and LE): the one with the battery wins
-                                if (dev.BtInst == null || hasBattery) { dev.BtInst = inst; dev.BtName = name ?? dev.BtName; }
+                                // a device can have several Bluetooth nodes: the device itself (BTHENUM\DEV_..., BTHLE\DEV_...)
+                                // and its services ("... Avrcp Transport"). The device node names it; the battery decides the key.
+                                bool main = inst.IndexOf("\\DEV_", StringComparison.OrdinalIgnoreCase) >= 0;
+                                if (dev.BtInst == null || hasBattery) dev.BtInst = inst;
+                                if (name != null && (main || dev.BtName == null)) dev.BtName = name;
                                 var c = Native.GetProp(set, ref d, KConnected);
                                 if (c != null && c.Length > 0) dev.Connected = (dev.Connected ?? false) || c[0] != 0;
                             }
@@ -86,7 +89,7 @@ namespace Arctery
                     if (dev.BtInst == null) continue;
                     var st = new DeviceState();
                     st.Key = "bt:" + dev.BtInst;
-                    st.Name = dev.BtName ?? Clean(dev.OtherName) ?? "Bluetooth";
+                    st.Name = Clean(dev.BtName) ?? Clean(dev.OtherName) ?? "Bluetooth";
                     st.Source = "Bluetooth Windows";
                     st.Kind = KindGuess.FromText(st.Name);
                     st.Percent = dev.Percent;

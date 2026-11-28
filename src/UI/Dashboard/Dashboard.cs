@@ -1067,6 +1067,7 @@ namespace Arctery
                 title = L.T("upd.current");
                 long t = TrayApp.Settings.LastUpdateCheck;
                 desc = Updater.Checking ? L.T("upd.checking")
+                     : Updater.CheckError != null ? L.T("upd.checkfail")
                      : t > 0 ? L.F("upd.current.desc", Program.Version, new DateTime(t, DateTimeKind.Utc).ToLocalTime().ToString("g", L.Culture))
                      : L.F("upd.version", Program.Version);
                 btn = L.T("upd.check");

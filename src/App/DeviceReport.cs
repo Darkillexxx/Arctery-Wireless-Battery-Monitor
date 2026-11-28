@@ -138,12 +138,38 @@ namespace Arctery
                             caps.InputReportByteLength, caps.OutputReportByteLength, caps.FeatureReportByteLength);
                         string fields = Fields(pd, 0, caps.NumberInputValueCaps, "in") + Fields(pd, 2, caps.NumberFeatureValueCaps, "feat");
                         string all = Mask(line) + (fields.Length > 0 ? "\n      " + fields.Trim() : "");
+                        // a maker's own (vendor page) feature reports often carry the battery: their bytes, read only,
+                        // let the level be found by comparing reports taken with fresh and with weak batteries
+                        if (caps.UsagePage >= 0xFF00 && caps.FeatureReportByteLength > 1)
+                            all += Dump(h, pd, caps.NumberFeatureValueCaps, caps.FeatureReportByteLength);
                         if (seen.Add(all)) sb.AppendLine(all);
                     }
                     finally { Native.HidD_FreePreparsedData(pd); }
                 }
             }
             if (seen.Count == 0) sb.AppendLine("  none");
+        }
+
+        static string Dump(Microsoft.Win32.SafeHandles.SafeFileHandle h, IntPtr pd, ushort count, ushort len)
+        {
+            var ids = new SortedSet<byte>();
+            if (count > 0)
+            {
+                var raw = new byte[72 * count];
+                ushort n = count;
+                if (Native.HidP_GetValueCaps(2, raw, ref n, pd) == Native.HIDP_STATUS_SUCCESS)
+                    for (int i = 0; i < n; i++) ids.Add(raw[i * 72 + 2]);
+            }
+            var sb = new StringBuilder();
+            foreach (byte id in ids.Take(8))
+            {
+                var buf = new byte[len];
+                buf[0] = id;
+                bool ok;
+                try { ok = Native.HidD_GetFeature(h, buf, buf.Length); } catch { ok = false; }
+                sb.Append("\n      feature #" + id + ": " + (ok ? BitConverter.ToString(buf).Replace("-", " ") : "no answer"));
+            }
+            return sb.ToString();
         }
 
         // the value fields of one report type, as page:usage(report id), at most 24

@@ -79,8 +79,13 @@ namespace Arctery
             AddNav("notify", "lucide:bell", L.T("nav.notify"));
             AddNav("general", "lucide:settings", L.T("nav.general"));
             AddNav("about", "lucide:info", L.T("nav.about"));
+            // About sits at the bottom of the sidebar, above the update button, like in most apps
+            footer = new SideFooter();
+            side.Controls.Add(footer);
+            side.Resize += (s, e) => PlaceBottom();
+            PlaceBottom();
             // the updater reports from its own thread
-            Action onUpdate = () => { if (IsHandleCreated && !IsDisposed) BeginInvoke((Action)UpdateUpdateRow); };
+            Action onUpdate = () => { if (IsHandleCreated && !IsDisposed) BeginInvoke((Action)(() => { UpdateUpdateRow(); footer.Refresh2(); })); };
             Updater.Changed += onUpdate;
             FormClosed += (s, e) => Updater.Changed -= onUpdate;
             UpdateUpdateRow();
@@ -167,6 +172,16 @@ namespace Arctery
             stats.Stop();
             if (!TrayApp.TestMode) TrayApp.Settings.Save();
             base.OnFormClosed(e);
+        }
+
+        SideFooter footer;
+
+        void PlaceBottom()
+        {
+            int w = side.Width - 1, fh = Theme.P(48);
+            footer.SetBounds(0, side.Height - fh - Theme.P(8), w, fh);
+            var about = navs.FirstOrDefault(n => (string)n.Tag == "about");
+            if (about != null) about.SetBounds(0, footer.Top - Theme.P(44), w, Theme.P(40));
         }
 
         void AddNav(string id, string icon, string text)
@@ -731,8 +746,8 @@ namespace Arctery
             UpdateSources();
             if (preview != null) preview.Invalidate();
             int connected = app.LastSnapshot.Count(d => d.Connected);
-            side.Footer = connected == 0 ? L.T("side.none") : L.F("side.connected", connected);
-            side.Invalidate();
+            string status = connected == 0 ? L.T("side.none") : L.F("side.connected", connected);
+            if (footer.Status != status) { footer.Status = status; footer.Refresh2(); }
         }
 
         void AnimTick()

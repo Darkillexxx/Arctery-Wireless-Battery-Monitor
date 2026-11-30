@@ -35,7 +35,7 @@ namespace Arctery
         {
             var t = new Thread(() =>
             {
-                Thread.Sleep(20000);
+                Thread.Sleep(8000);   // right after Windows starts too: the check comes a few seconds after Arctery
                 bool first = true;   // once at every start, so a release that is already out shows up right away
                 while (true)
                 {

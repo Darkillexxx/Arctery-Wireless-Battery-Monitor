@@ -178,11 +178,11 @@ namespace Arctery
 
         void PlaceBottom()
         {
-            // the round update button in the corner, About right above it
-            int w = side.Width - 1, d = Theme.P(36);
-            footer.SetBounds(Theme.P(20), side.Height - d - Theme.P(18), d, d);
+            // "Check for updates" as the last item, About right above it, both like the menu items at the top
+            int w = side.Width - 1, h = Theme.P(40);
+            footer.SetBounds(0, side.Height - h - Theme.P(16), w, h);
             var about = navs.FirstOrDefault(n => (string)n.Tag == "about");
-            if (about != null) about.SetBounds(0, footer.Top - Theme.P(54), w, Theme.P(40));
+            if (about != null) about.SetBounds(0, footer.Top - Theme.P(44), w, h);
         }
 
         void AddNav(string id, string icon, string text)
@@ -747,15 +747,8 @@ namespace Arctery
             UpdateSources();
             if (preview != null) preview.Invalidate();
             int connected = app.LastSnapshot.Count(d => d.Connected);
-            // how many are connected: a small count on "Devices", like an unread count
-            var dev = navs.FirstOrDefault(n => (string)n.Tag == "devices");
-            string count = connected > 0 ? connected.ToString() : null;
-            if (dev != null && dev.Count != count)
-            {
-                dev.Count = count;
-                dev.AccessibleDescription = connected == 0 ? L.T("side.none") : L.F("side.connected", connected);
-                dev.Invalidate();
-            }
+            // how many are connected: under the app name, on every page
+            if (side.Connected != connected) { side.Connected = connected; side.Invalidate(); }
         }
 
         void AnimTick()

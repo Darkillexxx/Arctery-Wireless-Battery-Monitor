@@ -5,81 +5,60 @@ using System.Windows.Forms;
 
 namespace Arctery
 {
-    // The update button at the bottom left of the settings window, on every page. A single round icon:
-    // grey arrows when there is nothing new (hover: "Check for updates"; a click checks and says the result),
-    // green with an arrow when a new version is out (hover: "Click to update to 4.3.4"; a click installs it).
+    // "Check for updates" at the bottom of the sidebar, on every page. It looks like the menu items above it
+    // (same icon place, same text), so it reads as one more command:
+    //   nothing new      → arrows, "Check for updates"; a click checks, the arrows turn, then "Up to date"
+    //   a version is out → green arrow, green "Download latest version"; a click installs it and restarts
     class SideFooter : DarkControl
     {
-        static readonly Color Green = Color.FromArgb(35, 165, 90);
-        bool manual;            // the person clicked "check": the result is said
-        string note;            // that result, shown in the tooltip for a few seconds
+        static readonly Color Green = Color.FromArgb(45, 190, 105);
+        bool manual;            // the person clicked: the result is said for a few seconds
+        string note;
         DateTime noteUntil;
         readonly Timer spin = new Timer();
-        readonly ToolTip tip = new ToolTip();
 
         public SideFooter()
         {
+            Height = Theme.P(40);
             Focusable(AccessibleRole.PushButton);
             BackColor = Theme.Side;
             Surface = Theme.Side;
             Cursor = Cursors.Hand;
-            spin.Interval = 40;
+            spin.Interval = 33;
             spin.Tick += (s, e) =>
             {
                 if (!Busy && (note == null || DateTime.Now > noteUntil)) { spin.Stop(); note = null; }
                 Invalidate();
             };
-            // a dark tooltip in the app's style
-            tip.OwnerDraw = true;
-            tip.InitialDelay = 250;
-            tip.ReshowDelay = 100;
-            tip.Popup += (s, e) =>
-            {
-                var sz = Theme.Measure(tip.GetToolTip(this), Theme.UiFont(9f, false));
-                e.ToolTipSize = new Size(sz.Width + Theme.P(20), sz.Height + Theme.P(12));
-            };
-            tip.Draw += (s, e) =>
-            {
-                var g = e.Graphics;
-                using (var b = new SolidBrush(Theme.Card)) g.FillRectangle(b, e.Bounds);
-                using (var pen = new Pen(Theme.Border)) g.DrawRectangle(pen, 0, 0, e.Bounds.Width - 1, e.Bounds.Height - 1);
-                Theme.DrawText(g, e.ToolTipText, Theme.UiFont(9f, false), Theme.Text, e.Bounds,
-                               TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-            };
-            Refresh2();
         }
 
         static bool Busy { get { return Updater.Checking || Updater.Installing; } }
+        static bool Available { get { return Updater.Latest != null && !Updater.Installing; } }
 
-        string TipText()
+        string Line()
         {
             if (Updater.Installing) return L.T("upd.installing");
-            if (Updater.Latest != null) return L.F("upd.tip.update", Updater.Latest);
+            if (Updater.Latest != null) return L.T("upd.download");
             if (manual) return L.T("upd.checking");
             if (note != null && DateTime.Now < noteUntil) return note;
-            return L.T("upd.auto");   // "Check for updates"
+            return L.T("upd.checkrow");
         }
 
         // the updater changed something (called on the window's thread)
         public void Refresh2()
         {
-            bool said = false;
             if (manual && !Updater.Checking)
             {
                 manual = false;
                 if (Updater.Latest == null)
                 {
-                    note = Updater.CheckError != null ? L.T("upd.nonet") : L.T("upd.current");
+                    note = Updater.CheckError != null ? L.T("upd.nonet") : L.T("upd.uptodate");
                     noteUntil = DateTime.Now.AddSeconds(4);
                 }
-                said = true;
             }
-            if (Busy || note != null) spin.Start();
-            string t = TipText();
-            AccessibleName = t;
-            if (tip.GetToolTip(this) != t) tip.SetToolTip(this, t);
-            // the result of a click is shown right away, without moving the mouse
-            if (said && IsHandleCreated && Visible) tip.Show(t, this, Width + Theme.P(6), (Height - Theme.P(28)) / 2, 3500);
+            if (Busy || manual || note != null) spin.Start();
+            AccessibleName = Line();
+            AccessibleDescription = Updater.Latest != null ? L.F("upd.tip.update", Updater.Latest) : null;
             Invalidate();
         }
 
@@ -100,37 +79,36 @@ namespace Arctery
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { spin.Dispose(); tip.Dispose(); }
+            if (disposing) spin.Dispose();
             base.Dispose(disposing);
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g = e.Graphics;
-            g.Clear(Theme.Side);
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            bool avail = Updater.Latest != null && !Updater.Installing;
-            var c = new RectangleF(1, 1, Width - 2, Height - 2);
-            if (avail)
-                using (var b = new SolidBrush(hover ? Theme.Mix(Green, Color.White, 0.12f) : Green)) g.FillEllipse(b, c);
-            else if (hover || Focused)
-                using (var b = new SolidBrush(Theme.Card)) g.FillEllipse(b, c);
+            var g = Prep(e);
+            bool avail = Available;
+            // the same geometry as NavItem: highlight, icon at 24, text at 54
+            var r = new RectangleF(Theme.P(10), 1, Width - Theme.P(20), Height - 2);
+            if (avail) FillRound(g, r, Theme.P(8), Color.FromArgb(hover ? 52 : 34, Green), Color.Empty);
+            else if (hover) FillRound(g, r, Theme.P(8), Theme.Card, Color.Empty);
 
+            Color c = avail ? Green : hover ? Theme.Text : Theme.Text2;
             float s = Theme.P(18);
-            var box = new RectangleF((Width - s) / 2f, (Height - s) / 2f, s, s);
-            if (avail) { IconLib.Draw(g, "lucide:download", box, Color.White); return; }
-
+            var box = new RectangleF(Theme.P(24), (Height - s) / 2f, s, s);
             var st = g.Save();
-            if (Busy)
+            if (Busy || manual)
             {
-                // turns while it works
-                g.TranslateTransform(Width / 2f, Height / 2f);
-                g.RotateTransform(Environment.TickCount % 1000 * 0.36f);
-                g.TranslateTransform(-Width / 2f, -Height / 2f);
+                // the two arrows turn while it checks or installs
+                float cx = box.X + s / 2f, cy = box.Y + s / 2f;
+                g.TranslateTransform(cx, cy);
+                g.RotateTransform(Environment.TickCount % 900 * 0.4f);
+                g.TranslateTransform(-cx, -cy);
             }
-            bool ok = note != null && DateTime.Now < noteUntil && note == L.T("upd.current");
-            IconLib.Draw(g, ok ? "lucide:check" : "lucide:refresh-cw", box, ok ? Green : hover ? Theme.Text : Theme.Text2);
+            IconLib.Draw(g, avail ? "lucide:download" : "lucide:refresh-cw", box, c);
             g.Restore(st);
+
+            Theme.DrawText(g, Line(), Theme.UiFont(10f, avail), c, new Rectangle(Theme.P(54), 0, Width - Theme.P(60), Height),
+                           TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
     }
 }

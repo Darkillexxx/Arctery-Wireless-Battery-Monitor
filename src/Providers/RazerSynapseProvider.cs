@@ -274,8 +274,8 @@ namespace Arctery
                     foreach (var x in J.Arr(root) ?? new object[] { root })
                     {
                         int? pid0 = J.Int(J.Get(x, "productId"));
-                        string sn = J.Str(x, "serialNumber");
-                        if (pid0 != null && !string.IsNullOrEmpty(sn)) pidKey[pid0.Value] = "razer:" + sn;
+                        string sn = Sn(J.Str(x, "serialNumber"));
+                        if (pid0 != null && sn != null) pidKey[pid0.Value] = "razer:" + sn;
                     }
                     InitLinks(all);
                     ParseV4(root, ParseTs(last.Groups["ts"].Value));
@@ -481,7 +481,7 @@ namespace Arctery
                         int k = line.IndexOf("powerStatus", from, to - from, StringComparison.Ordinal);
                         if (k < 0) continue;
                         string win = line.Substring(k, Math.Min(260, to - k));
-                        var e = new FastEvent { Ts = ts, Serial = sns[i].Groups["sn"].Value, Pid = 0 };
+                        var e = new FastEvent { Ts = ts, Serial = Sn(sns[i].Groups["sn"].Value), Pid = 0 };
                         var cm = CsRx.Match(win);
                         var lm = LvlRx.Match(win);
                         if (cm.Success)
@@ -564,6 +564,30 @@ namespace Arctery
             }
         }
 
+        static string NameOf(object x)
+        {
+            string name = null;
+            var nameObj = J.Get(x, "name");
+            if (nameObj is string) name = (string)nameObj;
+            else if (nameObj is Dictionary<string, object>)
+            {
+                name = J.Str(nameObj, "en") ?? J.Str(nameObj, "en_US");
+                if (name == null)
+                    foreach (var v in ((Dictionary<string, object>)nameObj).Values)
+                        if (v is string) { name = (string)v; break; }
+            }
+            return string.IsNullOrEmpty(name) ? "Razer" : name;
+        }
+
+        // a serial number, or null for none and for placeholders such as "NOSERIALNUMBER" or "000000"
+        public static string Sn(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return null;
+            string u = s.Trim().ToUpperInvariant();
+            if (u.Length == 0 || u.Contains("NOSERIAL") || u == "N/A" || u == "NA" || u == "UNKNOWN" || u == "DEFAULT" || u.Trim('0').Length == 0) return null;
+            return s.Trim();
+        }
+
         void ParseV4(object json, DateTime ts)
         {
             if (json == null) return;
@@ -581,7 +605,7 @@ namespace Arctery
                     // At the moment a cable is plugged in Synapse lists the device without a level for a few seconds —
                     // it is still connected. A device that is switched off is also listed without a level, but for good:
                     // after 90 seconds without a level it counts as disconnected.
-                    string sn0 = J.Str(x, "serialNumber");
+                    string sn0 = Sn(J.Str(x, "serialNumber"));
                     string k0 = string.IsNullOrEmpty(sn0) ? null : "razer:" + sn0;
                     if (k0 != null && known.ContainsKey(k0))
                     {
@@ -592,19 +616,12 @@ namespace Arctery
                     continue;
                 }
 
-                string name = null;
-                var nameObj = J.Get(x, "name");
-                if (nameObj is string) name = (string)nameObj;
-                else if (nameObj is Dictionary<string, object>)
-                {
-                    name = J.Str(nameObj, "en") ?? J.Str(nameObj, "en_US");
-                    if (name == null)
-                        foreach (var v in ((Dictionary<string, object>)nameObj).Values)
-                            if (v is string) { name = (string)v; break; }
-                }
-                if (string.IsNullOrEmpty(name)) name = "Razer";
+                string name = NameOf(x);
 
-                string serial = J.Str(x, "serialNumber");
+                string serial = Sn(J.Str(x, "serialNumber"));
+                // Synapse 4 can list one headset twice: by its serial and once more (through the receiver) with the
+                // placeholder "NOSERIALNUMBER". The second entry is the same device and is skipped.
+                if (serial == null && list.Any(o => o != x && Sn(J.Str(o, "serialNumber")) != null && NameOf(o) == name)) continue;
                 string key = "razer:" + (string.IsNullOrEmpty(serial) ? name : serial);
                 noLevelSince.Remove(key);
                 DeviceState d;

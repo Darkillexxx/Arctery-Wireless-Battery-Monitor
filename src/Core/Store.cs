@@ -31,6 +31,21 @@ namespace Arctery
             return true;
         }
 
+        // "Remove from the list": a device that is not connected is dropped; it is added again if it reports again
+        public static void Remove(string key)
+        {
+            lock (sync)
+            {
+                DeviceState d;
+                if (devices.TryGetValue(key, out d) && d.Connected) return;
+                devices.Remove(key);
+                pendingGone.Remove(key);
+                pendingCharge.Remove(key);
+                pendingLevel.Remove(key);
+                Interlocked.Increment(ref version);
+            }
+        }
+
         // A source was turned off or on in settings. Its devices are only hidden (Snapshot skips them), not
         // forgotten: turned back on, they are there at once, without waiting for the source to report a change.
         public static void Purge()

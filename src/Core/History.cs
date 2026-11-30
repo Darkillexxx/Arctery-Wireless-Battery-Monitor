@@ -327,6 +327,17 @@ namespace Arctery
             }
         }
 
+        // "Remove from the list": the device's samples and learned rates go too
+        public static void Forget(string key)
+        {
+            lock (gate)
+            {
+                if (fd.S.Remove(key)) dirty = true;
+                fd.Drain.Remove(key);
+                fd.Charge.Remove(key);
+            }
+        }
+
         public static long ImportedOffset(string file)
         {
             lock (gate) { long v; return fd.Imported.TryGetValue(file, out v) ? v : -1; }

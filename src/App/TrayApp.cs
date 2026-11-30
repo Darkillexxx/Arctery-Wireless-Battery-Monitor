@@ -64,6 +64,13 @@ namespace Arctery
             L.Apply(Settings.Language);
             Autostart.Apply(Settings.Autostart);
             History.Load();
+            // Razer devices once kept under a placeholder serial ("razer:NOSERIALNUMBER") were a second copy of a
+            // device that is also listed with its real serial: they are removed (4.3.2)
+            foreach (var k in Settings.Devices.Keys.Where(k => k.StartsWith("razer:") && RazerProvider.Sn(k.Substring(6)) == null).ToList())
+            {
+                Settings.Devices.Remove(k);
+                History.Forget(k);
+            }
             Log.Write("Start, version " + Program.Version);
             panel = new TaskbarPanel(this);
 

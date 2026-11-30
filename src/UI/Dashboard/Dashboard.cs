@@ -468,6 +468,25 @@ namespace Arctery
             editorControls.Add(Row("lucide:monitor", L.T("dev.show"), L.T("dev.show.desc"), showToggle));
             editorControls.Add(trayStyleRow);
             editorControls.Add(Row("lucide:wand-sparkles", L.T("dev.reset"), L.T("dev.reset.desc"), reset));
+            // only for a device that is not connected: an old headset, a mouse given away
+            var forget = new FlatButton(L.T("btn.forget"), false, "lucide:trash-2");
+            forget.Click += (s, e) =>
+            {
+                if (selKey == null) return;
+                var d = app.LastSnapshot.FirstOrDefault(x => x.Key == selKey);
+                if (d != null && d.Connected) return;
+                string k = selKey;
+                TrayApp.Settings.Devices.Remove(k);
+                History.Forget(k);
+                Store.Remove(k);
+                Save();
+                selKey = null;
+                listSig = null;
+                if (!TrayApp.TestMode) app.SourcesChanged();
+                RefreshList();
+            };
+            forgetRow = Row("lucide:trash-2", L.T("dev.forget"), L.T("dev.forget.desc"), forget);
+            editorControls.Add(forgetRow);
             // the icon picker goes last: the gallery is long, everything else stays within reach above it
             editorControls.Add(new SectionLabel(L.T("dev.icon")));
             editorControls.Add(iconSrc);
@@ -612,6 +631,7 @@ namespace Arctery
                 headCard.Key = selKey;
                 headCard.State = app.LastSnapshot.FirstOrDefault(x => x.Key == selKey);
                 headCard.Invalidate();
+                forgetRow.Visible = headCard.State == null || !headCard.State.Connected;
                 chart.Key = selKey;
                 chart.Invalidate();
                 nameBox.Box.Text = ds.CustomName ?? "";
@@ -1050,6 +1070,7 @@ namespace Arctery
         }
 
         SettingRow updRow;
+        SettingRow forgetRow;   // shown only for a device that is not connected
         FlatButton updButton;
 
         // the update row and the dot on About follow the updater (called on this window's thread)

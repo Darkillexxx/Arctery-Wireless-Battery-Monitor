@@ -43,6 +43,7 @@ namespace Arctery
         Flyout flyout;
         DateTime flyoutClosedAt = DateTime.MinValue;
         public List<DeviceState> LastSnapshot = new List<DeviceState>();
+        int forgottenSeen;
         int heldTick;
         int lastStoreVersion = -1, lastThemeVersion = -1, lastIconSize = -1;
         volatile bool themeDirty;
@@ -71,6 +72,8 @@ namespace Arctery
                 Settings.Devices.Remove(k);
                 History.Forget(k);
             }
+            Store.SetForgotten(Settings.Forgotten); // before the sources start: removed devices that are off stay away
+            forgottenSeen = Store.ForgottenVersion;
             Log.Write("Start, version " + Program.Version);
             panel = new TaskbarPanel(this);
 
@@ -799,6 +802,14 @@ namespace Arctery
             int size = SystemInformation.SmallIconSize.Width;
             lastIconSize = size;
             bool dirty = false;
+            // a removed device connected again (or one was removed): keep the list in the settings file
+            int fv = Store.ForgottenVersion;
+            if (fv != forgottenSeen)
+            {
+                forgottenSeen = fv;
+                Settings.Forgotten = Store.Forgotten();
+                dirty = !TestMode;
+            }
 
             foreach (var d in snap)
             {

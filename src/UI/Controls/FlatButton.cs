@@ -7,6 +7,7 @@ namespace Arctery
     class FlatButton : DarkControl
     {
         public bool Primary;
+        public bool Danger;   // red, for an action that deletes something
         public string IconId;
 
         public FlatButton(string text, bool primary, string icon)
@@ -32,9 +33,9 @@ namespace Arctery
         {
             var g = Prep(e);
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            var acc = Theme.Accent;
+            var acc = Danger ? TrayApp.CritTint : Theme.Accent;
             // a disabled button (e.g. "Show example" while notifications are off) loses its accent and fades like its row
-            bool primary = Primary && Enabled;
+            bool primary = (Primary || Danger) && Enabled;
             bool hot = hover && Enabled, pressed = down && Enabled;
             Color fill = primary ? (pressed ? Theme.Mix(acc, Color.Black, 0.15f) : hot ? Theme.Mix(acc, Color.White, 0.12f) : acc)
                                  : (pressed ? Theme.Card : hot ? Theme.CardHover : Theme.Card);

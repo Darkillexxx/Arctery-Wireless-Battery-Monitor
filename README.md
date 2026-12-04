@@ -37,7 +37,8 @@ Your device is not listed? See [what to do](#my-device-is-not-shown).
 - Notifies you when a battery drops to 20 % and to 5 %, and when a device is charged to the level you pick
   (80 to 100 %). While something runs full screen, such as a game or a presentation, notifications wait until you are back.
 - Keeps a 24 hour and 7 day history: how much was used, how long it charged, when it was last charged.
-- Estimates how long a battery will last once there is enough history for that device.
+- Estimates how many hours of use a battery has left once there is enough history for that device. The rate is
+  measured over the last week and counts only the time the device is connected, so sleep does not skew it.
 - Lets you pick an icon for each device from about 170, or use your own text or picture, and choose its color.
 - Interface in 20 languages, with keyboard navigation and screen reader labels.
 - Updates itself: when a new version is out, Settings → About and the tray menu offer it, and one click installs it

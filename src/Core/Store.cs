@@ -31,18 +31,45 @@ namespace Arctery
             return true;
         }
 
-        // "Remove from the list": a device that is not connected is dropped; it is added again if it reports again
-        public static void Remove(string key)
+        // "Remove from the list": a device that is not connected is dropped and stays away while its source reports it
+        // as off (G HUB, Synapse and Bluetooth list devices that are off). Once it connects, it is back as a new device.
+        static readonly List<string> forgotten = new List<string>();
+        static int forgottenVersion;
+        const int MaxForgotten = 200;
+
+        public static int ForgottenVersion { get { return Thread.VolatileRead(ref forgottenVersion); } }
+
+        public static List<string> Forgotten()
+        {
+            lock (sync) return new List<string>(forgotten);
+        }
+
+        // on start, from the settings
+        public static void SetForgotten(IEnumerable<string> keys)
+        {
+            lock (sync)
+            {
+                forgotten.Clear();
+                if (keys != null) foreach (var k in keys) if (k != null && !forgotten.Contains(k)) forgotten.Add(k);
+            }
+        }
+
+        public static bool Remove(string key)
         {
             lock (sync)
             {
                 DeviceState d;
-                if (devices.TryGetValue(key, out d) && d.Connected) return;
+                if (devices.TryGetValue(key, out d) && d.Connected) return false;
                 devices.Remove(key);
                 pendingGone.Remove(key);
                 pendingCharge.Remove(key);
                 pendingLevel.Remove(key);
+                forgotten.Remove(key);
+                forgotten.Add(key);
+                if (forgotten.Count > MaxForgotten) forgotten.RemoveRange(0, forgotten.Count - MaxForgotten);
+                Interlocked.Increment(ref forgottenVersion);
                 Interlocked.Increment(ref version);
+                return true;
             }
         }
 
@@ -124,6 +151,12 @@ namespace Arctery
             c.Updated = DateTime.Now;
             lock (sync)
             {
+                if (forgotten.Contains(c.Key))
+                {
+                    if (!c.Connected) return;   // removed by the user and still off
+                    forgotten.Remove(c.Key);    // in use again: back as a new device
+                    Interlocked.Increment(ref forgottenVersion);
+                }
                 DeviceState old;
                 // a brief "disconnected" / "no data" (switch to wired, reconnect) is not shown
                 devices.TryGetValue(c.Key, out old);

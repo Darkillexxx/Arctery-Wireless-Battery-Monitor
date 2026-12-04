@@ -74,6 +74,7 @@ namespace Arctery
                         // otherwise the chart would "extend" the previous state (e.g. charging) over all that time
                         long savedAt = (long)((File.Exists(FilePath) ? File.GetLastWriteTimeUtc(FilePath) : DateTime.UtcNow) - Epoch).TotalSeconds;
                         foreach (var l in f.S.Values) DropBursts(l);
+                        foreach (var l in f.S.Values) if (DropSpikes(l)) dirty = true;
                         foreach (var l in f.S.Values)
                         {
                             if (l == null || l.Count == 0) continue;
@@ -104,6 +105,24 @@ namespace Arctery
                 keep.Add(l[i]);
             }
             if (keep.Count != l.Count) { l.Clear(); l.AddRange(keep); }
+        }
+
+        // Up to 4.3.5 the Razer source also read the Synapse window's state dumps, with a stale "level":100 in them:
+        // 96, 100, 95 while on battery. A level that rose without charging and fell back to where it was, or lower,
+        // with the next sample was never real: it is dropped. New batteries (10, 100, 99) stay.
+        static bool DropSpikes(List<long> l)
+        {
+            if (l == null || l.Count < 3) return false;
+            bool any = false;
+            for (int i = l.Count - 2; i >= 1; i--)
+            {
+                var a = Unpack(l[i - 1]);
+                var b = Unpack(l[i]);
+                var c = Unpack(l[i + 1]);
+                if (a.P == Offline || b.P == Offline || c.P == Offline || a.C || b.C || c.C) continue;
+                if (b.P > a.P && c.P <= a.P) { l.RemoveAt(i); any = true; }
+            }
+            return any;
         }
 
         public static void Save(bool force)
@@ -214,65 +233,111 @@ namespace Arctery
             }
         }
 
-        // Current "session": consecutive samples in one mode with a monotonic change.
-        static bool Session(List<long> l, bool charging, out HistSample a, out HistSample b)
+        // ---- how fast a battery drains or charges
+        //
+        // Rate = percent used (or gained) per hour of connected time, over the last week, in one mode.
+        // Time while a device is disconnected or asleep does not count: it hardly uses the battery then, and mice
+        // and keyboards sleep many times a day. (Up to 4.3.5 only short runs without sleep were measured, which
+        // picked out the busiest minutes and gave 2 to 3 times too little time left.)
+        // A level that jumps back up for a moment is ignored (Synapse can report 100 % for a few minutes);
+        // a jump that holds (new batteries) starts the count from the new level.
+
+        const long RateWindow = 7 * 24 * 3600;
+
+        struct Rate
         {
-            a = new HistSample();
-            b = new HistSample();
-            if (l.Count < 2) return false;
-            int i = l.Count - 1;
-            b = Unpack(l[i]);
-            if (b.C != charging || b.P == Offline) return false;
-            int j = i;
-            while (j > 0)
-            {
-                var prev = Unpack(l[j - 1]);
-                var cur = Unpack(l[j]);
-                if (prev.C != charging || prev.P == Offline) break;
-                if (charging ? prev.P > cur.P : prev.P < cur.P) break;
-                j--;
-            }
-            a = Unpack(l[j]);
-            return Math.Abs(b.P - a.P) >= 2 && b.T - a.T >= 1200;
+            public int Change;    // percent used or gained in the window
+            public double Hours;  // connected time in that mode in the window
+            public double Since;  // connected time since the level last changed
+            public int Step;      // smallest change seen: 1 for most, 10 for a DualSense
         }
 
+        static Rate Measure(List<long> l, bool charging, bool connectedNow)
+        {
+            var r = new Rate();
+            r.Step = int.MaxValue;
+            long now = Now(), from = now - RateWindow;
+            int n = l.Count;
+            int level = -1, jump = -1;
+            bool gap = false;
+            double since = 0;
+            for (int i = 0; i < n; i++)
+            {
+                var a = Unpack(l[i]);
+                HistSample b;
+                if (i + 1 < n) b = Unpack(l[i + 1]);
+                else if (connectedNow) { b = new HistSample(); b.T = now; b.P = Offline; } // up to now
+                else break;
+                if (a.P == Offline) { gap = true; jump = -1; continue; }
+                if (a.C != charging) { level = -1; jump = -1; since = 0; gap = false; continue; }
+                // back after a gap: whatever changed meanwhile is not counted
+                if (level < 0 || (gap && a.P != level)) { level = a.P; since = 0; }
+                gap = false;
+                bool done = charging ? a.P >= 100 : a.P <= 0;
+                if (b.T > from && !done)
+                {
+                    double dt = (b.T - Math.Max(a.T, from)) / 3600.0;
+                    r.Hours += dt;
+                    since += dt;
+                }
+                if (b.P == Offline || b.C != charging) continue;
+                if (jump >= 0)
+                {
+                    // the level after a jump: close to it means the jump was real
+                    if (charging ? b.P <= jump + 2 : b.P >= jump - 2) level = jump;
+                    jump = -1;
+                }
+                int delta = charging ? b.P - level : level - b.P;
+                if (delta > 0)
+                {
+                    if (b.T > from) { r.Change += delta; r.Step = Math.Min(r.Step, delta); }
+                    level = b.P;
+                    since = 0;
+                }
+                else if (delta < -1) jump = b.P;
+            }
+            if (r.Step == int.MaxValue) r.Step = 1;
+            r.Since = since;
+            return r;
+        }
+
+        static bool Enough(Rate m, bool charging)
+        {
+            return m.Change >= 3 && m.Hours >= (charging ? 0.15 : 2);
+        }
+
+        // The rate is kept, so a device that was away for more than a week still gets an estimate.
         static void Learn(string key, List<long> l, bool charging)
         {
-            HistSample a, b;
-            if (!Session(l, charging, out a, out b)) return;
-            double rate = Math.Abs(b.P - a.P) / ((b.T - a.T) / 3600.0);
-            if (rate <= 0 || double.IsInfinity(rate) || double.IsNaN(rate)) return;
-            var dict = charging ? fd.Charge : fd.Drain;
-            double old;
-            dict[key] = dict.TryGetValue(key, out old) ? old * 0.7 + rate * 0.3 : rate;
+            var m = Measure(l, charging, true);
+            if (!Enough(m, charging)) return;
+            (charging ? fd.Charge : fd.Drain)[key] = m.Change / m.Hours;
         }
 
-        // "≈ 14 h" until empty or "≈ 40 min" until full; null — not enough data yet.
+        // "≈ 14 h" of use until empty or "≈ 40 min" until full; null when there is not enough data yet.
         public static string Estimate(DeviceState d)
         {
             lock (gate)
             {
                 if (d == null || !d.Connected || d.Percent < 0) return null;
-                if (d.Charging && d.Percent >= 100) return null;
+                if (d.Charging ? d.Percent >= 100 : d.Percent <= 0) return null;
                 List<long> l;
                 fd.S.TryGetValue(d.Key, out l);
-                double rate = 0;
-                long lastChange = Now();
-                HistSample a, b;
-                if (l != null && Session(l, d.Charging, out a, out b))
+                double rate = 0, since = 0;
+                int step = 1;
+                if (l != null && l.Count > 0)
                 {
-                    rate = Math.Abs(b.P - a.P) / ((b.T - a.T) / 3600.0);
-                    lastChange = b.T;
+                    var m = Measure(l, d.Charging, true);
+                    since = m.Since;
+                    step = m.Step;
+                    if (Enough(m, d.Charging)) rate = m.Change / m.Hours;
                 }
-                else
-                {
-                    double learned;
-                    if ((d.Charging ? fd.Charge : fd.Drain).TryGetValue(d.Key, out learned)) rate = learned;
-                    if (l != null && l.Count > 0) lastChange = Unpack(l[l.Count - 1]).T;
-                }
-                if (rate <= 0.01) return null;
+                double learned;
+                if (rate <= 0 && (d.Charging ? fd.Charge : fd.Drain).TryGetValue(d.Key, out learned)) rate = learned;
+                if (rate <= 0.01 || double.IsNaN(rate) || double.IsInfinity(rate)) return null;
                 double hours = (d.Charging ? 100 - d.Percent : d.Percent) / rate;
-                hours -= (Now() - lastChange) / 3600.0;
+                // the level sits somewhere inside its last step: take off the time spent at it, at most one step
+                hours -= Math.Min(since, step / rate);
                 if (hours < 0.05) hours = 0.05;
                 return Format(hours);
             }
@@ -389,8 +454,8 @@ namespace Arctery
                 if (m == 60) { h++; m = 0; }
                 return m > 0 ? L.F("t.hm", h, m) : L.F("t.h", h);
             }
-            if (hours < 48) return L.F("t.h", (int)Math.Round(hours));
-            return L.F("t.d", (int)Math.Round(hours / 24));
+            // hours of use, never days: 4 days of use can last two weeks on the calendar
+            return L.F("t.h", (int)Math.Round(hours));
         }
     }
 }

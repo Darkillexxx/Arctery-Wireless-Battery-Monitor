@@ -80,6 +80,9 @@ namespace Arctery
         public string UpdateNotified { get; set; }   // the version the "update available" notification was shown for
         public string Language { get; set; }     // "" — system language
         public Dictionary<string, DeviceSettings> Devices { get; set; }
+        // Devices removed from the list. G HUB, Synapse and Bluetooth keep listing a device that is off, so without
+        // this it would be back as "not connected" within a minute; it comes back only when it really connects.
+        public List<string> Forgotten { get; set; }
 
         public AppSettings()
         {
@@ -115,6 +118,7 @@ namespace Arctery
             CheckUpdates = true;
             Language = "";
             Devices = new Dictionary<string, DeviceSettings>();
+            Forgotten = new List<string>();
         }
 
         static string FilePath { get { return Path.Combine(Log.Dir, "settings.json"); } }
@@ -128,6 +132,7 @@ namespace Arctery
                     if (s != null)
                     {
                         if (s.Devices == null) s.Devices = new Dictionary<string, DeviceSettings>();
+                        if (s.Forgotten == null) s.Forgotten = new List<string>();
                         if (s.SettingsVersion < 2)
                         {
                             // version 2: new default icon style — "icon + percent"

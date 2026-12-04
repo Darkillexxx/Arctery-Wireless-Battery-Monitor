@@ -178,7 +178,10 @@ namespace Arctery
         // background-manager*.log — "connectedDevices changed" with powerStatus;
         // products_<pid>_*.log    — device events BATTERY_STATUS / CHARGING_STATUS.
         // All logs are read incrementally — only new lines since the last read.
-        static readonly Regex FastFile = new Regex(@"^(background-manager\d*|products_(?<pid>\d+)_.*)\.log$", RegexOptions.IgnoreCase);
+        // Not products_<pid>_ui*.log: the Synapse window dumps its whole React state there ("eq dom", "state after
+        // reset", 2 MB a line), with a cached copy of the device that can be hours old. Its "level":100 showed up
+        // as a 100 % spike for ten minutes on a headset that was at 95 %.
+        static readonly Regex FastFile = new Regex(@"^(background-manager\d*|products_(?<pid>\d+)_(?!ui\b).*)\.log$", RegexOptions.IgnoreCase);
         static readonly Regex TsRx = new Regex(@"^\[(?<ts>\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}\.\d{3})\]");
         static readonly Regex SerialRx = new Regex(@"\\*""serialNumber\\*""\s*:\s*\\*""(?<sn>[A-Za-z0-9_\-]+)");
         static readonly Regex CsRx = new Regex(@"\\*""chargingStatus\\*""\s*:\s*\\*""(?<v>[A-Za-z_]+)");
@@ -484,13 +487,15 @@ namespace Arctery
                         var e = new FastEvent { Ts = ts, Serial = Sn(sns[i].Groups["sn"].Value), Pid = 0 };
                         var cm = CsRx.Match(win);
                         var lm = LvlRx.Match(win);
+                        bool off = cm.Success && cm.Groups["v"].Value.Equals("off", StringComparison.OrdinalIgnoreCase);
                         if (cm.Success)
                         {
                             e.Charging = ChargingFrom(cm.Groups["v"].Value);
-                            e.Link = !cm.Groups["v"].Value.Equals("off", StringComparison.OrdinalIgnoreCase); // "off" = switched off
+                            e.Link = !off; // "off" = switched off
                         }
                         int lv;
-                        if (lm.Success && int.TryParse(lm.Groups["v"].Value, out lv)) e.Level = lv;
+                        // a switched-off headset is listed with "level":100, a placeholder
+                        if (!off && lm.Success && int.TryParse(lm.Groups["v"].Value, out lv)) e.Level = lv;
                         if (e.Level != null || e.Charging != null || e.Link != null) outList.Add(e);
                     }
                 }
@@ -505,8 +510,10 @@ namespace Arctery
                     var sm = EvStatus.Match(raw);
                     if (sm.Success)
                     {
-                        if (int.TryParse(sm.Groups["lvl"].Value, out lv)) e.Level = lv;
+                        bool off = sm.Groups["cs"].Value.Equals("off", StringComparison.OrdinalIgnoreCase);
+                        if (!off && int.TryParse(sm.Groups["lvl"].Value, out lv)) e.Level = lv; // "off": level 100 is a placeholder
                         e.Charging = ChargingFrom(sm.Groups["cs"].Value);
+                        if (off) e.Link = false;
                     }
                     var km = EvLink.Match(raw);
                     if (km.Success)

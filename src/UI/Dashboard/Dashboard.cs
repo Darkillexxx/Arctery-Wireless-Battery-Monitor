@@ -484,7 +484,8 @@ namespace Arctery
             editorControls.Add(Row("lucide:monitor", L.T("dev.show"), L.T("dev.show.desc"), showToggle));
             editorControls.Add(trayStyleRow);
             editorControls.Add(Row("lucide:wand-sparkles", L.T("dev.reset"), L.T("dev.reset.desc"), reset));
-            // only for a device that is not connected: an old headset, a mouse given away
+            // For a device that is not connected: an old headset, a mouse given away. A connected one would be
+            // back on the next poll, so the row is dimmed and says how to hide it instead.
             var forget = new FlatButton(L.T("btn.forget"), false, "lucide:trash-2");
             forget.Click += (s, e) =>
             {
@@ -492,9 +493,13 @@ namespace Arctery
                 var d = app.LastSnapshot.FirstOrDefault(x => x.Key == selKey);
                 if (d != null && d.Connected) return;
                 string k = selKey;
+                if (TrayApp.TestMode) return; // self-test: no modal dialog, nothing deleted
+                if (!ConfirmDialog.Ask(this, L.F("dev.forget.ask", DeviceName(k)), L.T("dev.forget.warn"), L.T("btn.forget"), "lucide:trash-2")) return;
+                // false: it connected while the question was open
+                if (!Store.Remove(k)) { UpdateForget(); return; }
                 TrayApp.Settings.Devices.Remove(k);
+                TrayApp.Settings.Forgotten = Store.Forgotten();
                 History.Forget(k);
-                Store.Remove(k);
                 Save();
                 selKey = null;
                 listSig = null;
@@ -647,7 +652,7 @@ namespace Arctery
                 headCard.Key = selKey;
                 headCard.State = app.LastSnapshot.FirstOrDefault(x => x.Key == selKey);
                 headCard.Invalidate();
-                forgetRow.Visible = headCard.State == null || !headCard.State.Connected;
+                UpdateForget();
                 chart.Key = selKey;
                 chart.Invalidate();
                 nameBox.Box.Text = ds.CustomName ?? "";
@@ -717,7 +722,41 @@ namespace Arctery
                 headCard.State = snap.FirstOrDefault(x => x.Key == selKey);
                 headCard.Invalidate();
                 chart.Invalidate();
+                UpdateForget();
             }
+        }
+
+        // snapshot: the "Remove from the list" row for a connected or a disconnected device (null if there is none)
+        internal Control ForgetRowFor(bool connected)
+        {
+            foreach (var kv in cards)
+            {
+                var st = app.LastSnapshot.FirstOrDefault(x => x.Key == kv.Key);
+                if ((st != null && st.Connected) != connected) continue;
+                Select(kv.Key);
+                return forgetRow;
+            }
+            return null;
+        }
+
+        // "Remove from the list" works only while the device is not connected
+        void UpdateForget()
+        {
+            if (forgetRow == null) return;
+            var st = headCard != null ? headCard.State : null;
+            bool on = st == null || !st.Connected;
+            if (forgetRow.Enabled == on && forgetRow.Desc != null) return;
+            forgetRow.Enabled = on;
+            forgetRow.SetDesc(L.T(on ? "dev.forget.desc" : "dev.forget.busy"));
+        }
+
+        string DeviceName(string key)
+        {
+            var ds = TrayApp.Settings.For(key);
+            if (!string.IsNullOrEmpty(ds.CustomName)) return ds.CustomName;
+            var d = app.LastSnapshot.FirstOrDefault(x => x.Key == key);
+            if (d != null && !string.IsNullOrEmpty(d.Name)) return d.Name;
+            return ds.LastName ?? key;
         }
 
         // Called on any data change (from TrayApp.Sync).
@@ -1086,7 +1125,7 @@ namespace Arctery
         }
 
         SettingRow updRow;
-        SettingRow forgetRow;   // shown only for a device that is not connected
+        SettingRow forgetRow;   // enabled only for a device that is not connected
         FlatButton updButton;
 
         // the update row and the dot on About follow the updater (called on this window's thread)

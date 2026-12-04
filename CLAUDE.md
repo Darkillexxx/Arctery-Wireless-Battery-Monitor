@@ -68,8 +68,8 @@ without asking again.
    12 h, downloads the zip, checks the SHA-256, renames the running exe to `.old`, writes the new one, starts it with
    `--updated --wait <pid>` and exits.
 
-Last pushed: **4.3.5** (sidebar "Check for updates" item, connected count under the name). Last released: 4.3.4.
-The owner still has to publish the v4.3.5 release.
+Last committed: **4.3.6** (battery estimate rewritten, Razer 100 % spikes fixed, device removal with confirmation).
+Last pushed: 4.3.5. Last released: 4.3.4. The owner still has to publish the v4.3.5 release.
 
 ## Layout
 
@@ -105,6 +105,22 @@ Log: `%APPDATA%\Arctery\log.txt` (start lines carry the version). `dev-watch.cmd
 - Synapse 4 lists some headsets twice, once with serial `NOSERIALNUMBER`; `RazerProvider.Sn()` treats placeholders as
   no serial and the copy is skipped.
 - Bluetooth earbuds often keep the battery on the "Hands-Free AG" profile node, not on the device node.
+- G HUB mice and keyboards sleep (NOT_CONNECTED) many times a day. The time-left estimate (`History.Measure`) is
+  percent per hour of connected time over the last week; sleep and app-off time do not count. Shown in hours, never
+  days (it is time of use, not calendar time). The old short-session method gave 2 to 3 times too little time left.
+- Synapse `products_<pid>_ui*.log` holds 2 MB React state dumps ("eq dom") with a stale `"level":100`; only
+  `background-manager*` and `products_<pid>_mw*` are real events. `"chargingStatus":"off"` comes with a placeholder
+  level 100. `History.DropSpikes` removes single upward spikes without charging from old history on load.
+- G HUB, Synapse and Bluetooth keep listing devices that are off. A device removed by the user goes into
+  `Settings.Forgotten` and `Store` ignores it until it reports Connected; then it is back as a new device.
+  Removal is only possible while the device is not connected, after a confirmation (`UI/ConfirmDialog.cs`).
+
+## Running things from a Claude session
+
+- The session sets `NoDefaultCurrentDirectoryInExePath=1`, so `cmd /c build.cmd` from the project folder fails with
+  "not recognized". Give `build.cmd` its full path; `install.cmd` calls `build.cmd` by name, so run it with the
+  variable removed (`Remove-Item Env:NoDefaultCurrentDirectoryInExePath` first).
+- Snapshots also include `confirm*.png` (the remove question in several languages) and `forget-*.png`.
 
 ## Open items
 

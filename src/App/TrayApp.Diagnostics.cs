@@ -330,6 +330,12 @@ namespace Arctery
             d.ShowIconTab(1);
             Application.DoEvents();
             SaveShot(d.IconGallery, Path.Combine(dir, "icons.png"));     // the whole gallery, not just the visible part
+            foreach (var on in new[] { true, false })
+            {
+                var row = d.ForgetRowFor(on);
+                Application.DoEvents();
+                if (row != null) SaveShot(row, Path.Combine(dir, on ? "forget-connected.png" : "forget-disconnected.png"));
+            }
             d.Close();
             var f = new Flyout(this, Rectangle.Empty);
             f.Location = new Point(-32000, -32000);
@@ -407,6 +413,25 @@ namespace Arctery
                 SaveShot(cp, Path.Combine(dir, "colorpicker.png"));
                 cp.Close();
             }
+            // the remove question in the UI language and in a few others (long words, right to left)
+            try
+            {
+                foreach (var code in new[] { "", "ru", "de", "ar" })
+                {
+                    if (code != "") L.Apply(code);
+                    using (var cf = ConfirmDialog.ForShot(L.F("dev.forget.ask", "PRO X TKL Wireless Keyboard"), L.T("dev.forget.warn"), L.T("btn.forget"), "lucide:trash-2"))
+                    {
+                        cf.StartPosition = FormStartPosition.Manual;
+                        cf.Location = new Point(-32000, -32000);
+                        cf.Show();
+                        Application.DoEvents();
+                        SaveShot(cf, Path.Combine(dir, code == "" ? "confirm.png" : "confirm-" + code + ".png"));
+                        cf.Close();
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Write("confirm snapshot: " + ex.Message); }
+            finally { L.Apply(Settings.Language); }
             using (var lp = new LangPopup(Settings.Language))
             {
                 lp.Location = new Point(-32000, -32000);

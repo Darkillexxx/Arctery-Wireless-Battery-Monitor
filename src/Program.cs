@@ -35,11 +35,13 @@ namespace Arctery
         {
             Autostarted = Array.Exists(args, a => string.Equals(a, "--autostart", StringComparison.OrdinalIgnoreCase));
             JustUpdated = Array.Exists(args, a => a == "--updated");
+            bool restore = Array.Exists(args, a => a == "--restore");
             if (JustUpdated)
             {
                 Autostarted = true;
                 Updater.AfterStart(args);   // the old copy has to exit first, it still holds the single-instance lock
             }
+            else if (restore) Updater.WaitForOld(args);
             bool created;
             using (var mutex = new Mutex(true, "Arctery_SingleInstance_7F3A", out created))
             {
@@ -55,6 +57,7 @@ namespace Arctery
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.ThreadException += (s, e) => Log.Write("UI: " + e.Exception);
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Write("Fatal: " + e.ExceptionObject);
+                Backup.ApplyStaged();   // a backup the user chose to restore, before anything is loaded
                 Application.Run(new TrayApp());
             }
         }

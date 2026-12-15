@@ -87,6 +87,19 @@ namespace Arctery
             }
         }
 
+        static StackPanel FindStack(Control root)
+        {
+            foreach (Control c in root.Controls)
+            {
+                if (!c.Visible) continue;
+                var sp = c as StackPanel;
+                if (sp != null && sp.AutoScroll) return sp;
+                var r = FindStack(c);
+                if (r != null) return r;
+            }
+            return null;
+        }
+
         static void ClickAt(Control c, int x, int y)
         {
             EnsureVisible(c, y);
@@ -325,6 +338,18 @@ namespace Arctery
                 d.ShowPageFor(page);
                 Application.DoEvents();
                 SaveShot(d, Path.Combine(dir, page + ".png"));
+                if (page == "general")
+                {
+                    // the end of the page too: Files, backup and restore are below the fold
+                    var stack = FindStack(d);
+                    if (stack != null)
+                    {
+                        stack.AutoScrollPosition = new Point(0, 100000);
+                        Application.DoEvents();
+                        SaveShot(d, Path.Combine(dir, "general-end.png"));
+                        stack.AutoScrollPosition = new Point(0, 0);
+                    }
+                }
             }
             d.ShowPageFor("devices");
             d.ShowIconTab(1);
@@ -426,6 +451,17 @@ namespace Arctery
                         cf.Show();
                         Application.DoEvents();
                         SaveShot(cf, Path.Combine(dir, code == "" ? "confirm.png" : "confirm-" + code + ".png"));
+                        cf.Close();
+                    }
+                    var bi = new Backup.Info();
+                    bi.Created = DateTime.Now.AddDays(-3).ToString("s", System.Globalization.CultureInfo.InvariantCulture);
+                    using (var cf = ConfirmDialog.ForShot(L.T("bak.ask"), L.F("bak.warn", Backup.When(bi)), L.T("btn.restore"), "lucide:upload"))
+                    {
+                        cf.StartPosition = FormStartPosition.Manual;
+                        cf.Location = new Point(-32000, -32000);
+                        cf.Show();
+                        Application.DoEvents();
+                        SaveShot(cf, Path.Combine(dir, code == "" ? "restore.png" : "restore-" + code + ".png"));
                         cf.Close();
                     }
                 }

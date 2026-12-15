@@ -68,8 +68,9 @@ without asking again.
    12 h, downloads the zip, checks the SHA-256, renames the running exe to `.old`, writes the new one, starts it with
    `--updated --wait <pid>` and exits.
 
-Last committed: **4.3.6** (battery estimate rewritten, Razer 100 % spikes fixed, device removal with confirmation).
-Last pushed: 4.3.5. Last released: 4.3.4. The owner still has to publish the v4.3.5 release.
+Last committed and pushed: **4.3.7** (backup and restore of settings and history). Last released: 4.3.4. The owner
+still has to publish a release; 4.3.7 includes everything since 4.3.4, so v4.3.5 and v4.3.6 can be skipped. Git pushes
+from a Claude session work: the owner signed in to Git Credential Manager once.
 
 ## Layout
 
@@ -115,12 +116,23 @@ Log: `%APPDATA%\Arctery\log.txt` (start lines carry the version). `dev-watch.cmd
   `Settings.Forgotten` and `Store` ignores it until it reports Connected; then it is back as a new device.
   Removal is only possible while the device is not connected, after a confirmation (`UI/ConfirmDialog.cs`).
 
+## Backup and restore
+
+- General → Files: "Save a backup" writes one zip (`arctery-backup.json` marker, `settings.json`, `history.json`,
+  `icons/*` for pictures chosen as device icons, paths stored relative). `src/App/Backup.cs`.
+- Restore checks the zip, asks (`ConfirmDialog`), copies it to `%APPDATA%\Arctery\restore.zip` and starts a new copy
+  with `--restore --wait <pid>`; the new copy applies it in `Program.Main` before anything loads (the old copy would
+  otherwise save its own history over it on exit). Razer `Imported` offsets are cleared, so Synapse logs are read again.
+- Device keys from G HUB, Razer, DualSense and USB carry over to another PC; Bluetooth keys contain the PC's radio
+  instance, so Bluetooth devices may come back as new ones there.
+
 ## Running things from a Claude session
 
 - The session sets `NoDefaultCurrentDirectoryInExePath=1`, so `cmd /c build.cmd` from the project folder fails with
   "not recognized". Give `build.cmd` its full path; `install.cmd` calls `build.cmd` by name, so run it with the
   variable removed (`Remove-Item Env:NoDefaultCurrentDirectoryInExePath` first).
-- Snapshots also include `confirm*.png` (the remove question in several languages) and `forget-*.png`.
+- Snapshots also include `confirm*.png` (the remove question in several languages), `restore*.png` (the restore
+  question), `forget-*.png` and `general-end.png` (the bottom of General with the backup rows).
 
 ## Open items
 

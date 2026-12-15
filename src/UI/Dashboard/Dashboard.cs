@@ -1087,7 +1087,69 @@ namespace Arctery
                 try { Directory.CreateDirectory(Log.Dir); Process.Start("explorer.exe", "\"" + Log.Dir + "\""); } catch { }
             };
             st.Controls.Add(Row("lucide:folder-open", L.T("gen.folder"), Log.Dir, open));
+
+            var saveBtn = new FlatButton(L.T("btn.backup"), false, "lucide:save");
+            var saveRow = Row("lucide:save", L.T("bak.save"), L.T("bak.save.desc"), saveBtn);
+            saveBtn.Click += (o, e) => SaveBackup(saveRow);
+            st.Controls.Add(saveRow);
+            var restoreBtn = new FlatButton(L.T("btn.restore"), false, "lucide:upload");
+            restoreBtn.Click += (o, e) => RestoreBackup();
+            st.Controls.Add(Row("lucide:upload", L.T("bak.restore"), L.T("bak.restore.desc"), restoreBtn));
             return page;
+        }
+
+        static string BackupFilter() { return L.T("bak.file") + "|*.zip"; }
+
+        void SaveBackup(SettingRow row)
+        {
+            if (TrayApp.TestMode) return;
+            using (var dlg = new SaveFileDialog())
+            {
+                dlg.Filter = BackupFilter();
+                dlg.FileName = L.T("bak.file") + " " + DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + ".zip";
+                dlg.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                dlg.OverwritePrompt = true;
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    Save();
+                    Backup.Save(dlg.FileName);
+                    row.SetDesc(L.F("bak.saved", Path.GetFileName(dlg.FileName)));
+                    row.PerformLayout();
+                }
+                catch (Exception ex)
+                {
+                    Log.Write("Backup: save failed, " + ex.Message);
+                    MessageBox.Show(this, L.F("bak.err", ex.Message), Text);
+                }
+            }
+        }
+
+        void RestoreBackup()
+        {
+            if (TrayApp.TestMode) return;
+            string file;
+            using (var dlg = new OpenFileDialog())
+            {
+                dlg.Filter = BackupFilter();
+                dlg.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                file = dlg.FileName;
+            }
+            Backup.Info info;
+            try { info = Backup.Check(file); }
+            catch (Exception)
+            {
+                MessageBox.Show(this, L.T("bak.bad"), Text);
+                return;
+            }
+            if (!ConfirmDialog.Ask(this, L.T("bak.ask"), L.F("bak.warn", Backup.When(info)), L.T("btn.restore"), "lucide:upload")) return;
+            try { Backup.RestartToRestore(file); }
+            catch (Exception ex)
+            {
+                Log.Write("Backup: restore failed, " + ex.Message);
+                MessageBox.Show(this, ex.Message, Text);
+            }
         }
 
         // ================================================================ "About"

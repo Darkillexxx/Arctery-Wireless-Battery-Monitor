@@ -143,6 +143,17 @@ namespace Arctery
             }
         }
 
+        // the whole history as it is now, for a backup
+        public static string Export()
+        {
+            lock (gate)
+            {
+                var ser = new JavaScriptSerializer();
+                ser.MaxJsonLength = int.MaxValue;
+                return ser.Serialize(fd);
+            }
+        }
+
         // "Device disconnected" marker — percent 127 (real values are 0…100).
         public const int Offline = 127;
 

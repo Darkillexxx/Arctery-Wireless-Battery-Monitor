@@ -221,13 +221,19 @@ namespace Arctery
             }
         }
 
-        // the new copy, started by Swap: wait for the old one, then tidy up
-        public static void AfterStart(string[] args)
+        // a copy started by the running one (update, restore from a backup): wait until that one has exited
+        public static void WaitForOld(string[] args)
         {
             int i = Array.FindIndex(args, a => a == "--wait");
             int pid;
             if (i >= 0 && i + 1 < args.Length && int.TryParse(args[i + 1], out pid))
                 try { using (var p = Process.GetProcessById(pid)) p.WaitForExit(15000); } catch { }
+        }
+
+        // the new copy, started by Swap: wait for the old one, then tidy up
+        public static void AfterStart(string[] args)
+        {
+            WaitForOld(args);
             try
             {
                 string old = Process.GetCurrentProcess().MainModule.FileName + ".old";

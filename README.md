@@ -40,6 +40,8 @@ Your device is not listed? See [what to do](#my-device-is-not-shown).
 - Estimates how many hours of use a battery has left once there is enough history for that device. The rate is
   measured over the last week and counts only the time the device is connected, so sleep does not skew it.
 - Lets you pick an icon for each device from about 170, or use your own text or picture, and choose its color.
+- Saves settings, device names, icons and battery history to one file and restores them, to move to another PC or
+  after reinstalling Windows (Settings → General → Files).
 - Interface in 20 languages, with keyboard navigation and screen reader labels.
 - Updates itself: when a new version is out, Settings → About and the tray menu offer it, and one click installs it
   and restarts Arctery.

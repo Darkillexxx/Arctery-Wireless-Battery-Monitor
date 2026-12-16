@@ -68,8 +68,8 @@ without asking again.
    12 h, downloads the zip, checks the SHA-256, renames the running exe to `.old`, writes the new one, starts it with
    `--updated --wait <pid>` and exits.
 
-Last committed and pushed: **4.3.7** (backup and restore of settings and history). Last released: 4.3.4. The owner
-still has to publish a release; 4.3.7 includes everything since 4.3.4, so v4.3.5 and v4.3.6 can be skipped. Git pushes
+Last committed and pushed: **4.3.8** (smooth update-check spin, exit reason in the log). Last released: 4.3.7. The owner
+still has to publish v4.3.8. Check pi.github.com/repos/.../releases before saying a release is pending. Git pushes
 from a Claude session work: the owner signed in to Git Credential Manager once.
 
 ## Layout

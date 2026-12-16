@@ -17,6 +17,17 @@ namespace Arctery
         DateTime noteUntil;
         readonly Timer spin = new Timer();
 
+        // The arrows turn by the clock, not by timer ticks, so the speed stays even. A check takes a fraction of a
+        // second, which made the arrows twitch and snap back; now they speed up, turn for at least a second, then
+        // slow down and come to rest upright (the icon looks the same every half turn), and only then the result shows.
+        const double Speed = 0.36;      // degrees per millisecond, one turn a second
+        const double EaseIn = 300;      // ms to reach full speed
+        const double MinTurn = 1000;    // ms the arrows turn at least
+        const double Brake = 120;       // degrees to slow down over
+        readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        bool turning, stopping;
+        double t0, ts, rest;            // start, when braking starts, the angle it stops at
+
         public SideFooter()
         {
             Height = Theme.P(40);
@@ -24,41 +35,92 @@ namespace Arctery
             BackColor = Theme.Side;
             Surface = Theme.Side;
             Cursor = Cursors.Hand;
-            spin.Interval = 33;
-            spin.Tick += (s, e) =>
-            {
-                if (!Busy && (note == null || DateTime.Now > noteUntil)) { spin.Stop(); note = null; }
-                Invalidate();
-            };
+            spin.Interval = 15;
+            spin.Tick += (s, e) => Step();
         }
 
         static bool Busy { get { return Updater.Checking || Updater.Installing; } }
-        static bool Available { get { return Updater.Latest != null && !Updater.Installing; } }
+        bool Settled { get { return !turning || Updater.Installing; } }
+        bool Available { get { return Updater.Latest != null && !Updater.Installing && Settled; } }
+
+        double Now { get { return clock.Elapsed.TotalMilliseconds; } }
+
+        // the angle at a moment: speeding up, even turning, then braking to the resting angle
+        double Angle(double now)
+        {
+            double t = now - t0;
+            if (stopping && now >= ts)
+            {
+                double brakeTime = 2 * Brake / Speed;
+                double u = Math.Min(1, (now - ts) / brakeTime);
+                return rest - Brake * (1 - u) * (1 - u);
+            }
+            if (t < EaseIn) return Speed * t * t / (2 * EaseIn);
+            return Speed * (t - EaseIn / 2);
+        }
+
+        void StartTurning()
+        {
+            if (turning) return;
+            turning = true;
+            stopping = false;
+            t0 = Now;
+            spin.Start();
+        }
+
+        void Step()
+        {
+            double now = Now;
+            if (turning && !stopping && !Busy && now - t0 >= MinTurn)
+            {
+                // brake from the next point that leaves exactly Brake degrees to an upright rest
+                double a = Angle(now);
+                rest = Math.Ceiling((a + Brake) / 180) * 180;
+                ts = (rest - Brake) / Speed + EaseIn / 2 + t0;
+                stopping = true;
+            }
+            if (stopping && now >= ts + 2 * Brake / Speed)
+            {
+                turning = stopping = false;
+                if (manual)
+                {
+                    manual = false;
+                    if (Updater.Latest == null)
+                    {
+                        note = Updater.CheckError != null ? L.T("upd.nonet") : L.T("upd.uptodate");
+                        noteUntil = DateTime.Now.AddSeconds(4);
+                    }
+                }
+                Announce();
+            }
+            if (!turning && (note == null || DateTime.Now > noteUntil))
+            {
+                spin.Stop();
+                if (note != null) { note = null; Announce(); }
+            }
+            Invalidate();
+        }
 
         string Line()
         {
             if (Updater.Installing) return L.T("upd.installing");
+            if (!Settled) return manual ? L.T("upd.checking") : L.T("upd.checkrow");
             if (Updater.Latest != null) return L.T("upd.download");
-            if (manual) return L.T("upd.checking");
             if (note != null && DateTime.Now < noteUntil) return note;
             return L.T("upd.checkrow");
+        }
+
+        void Announce()
+        {
+            AccessibleName = Line();
+            AccessibleDescription = Available ? L.F("upd.tip.update", Updater.Latest) : null;
         }
 
         // the updater changed something (called on the window's thread)
         public void Refresh2()
         {
-            if (manual && !Updater.Checking)
-            {
-                manual = false;
-                if (Updater.Latest == null)
-                {
-                    note = Updater.CheckError != null ? L.T("upd.nonet") : L.T("upd.uptodate");
-                    noteUntil = DateTime.Now.AddSeconds(4);
-                }
-            }
-            if (Busy || manual || note != null) spin.Start();
-            AccessibleName = Line();
-            AccessibleDescription = Updater.Latest != null ? L.F("upd.tip.update", Updater.Latest) : null;
+            if (Busy) StartTurning();
+            Announce();
             Invalidate();
         }
 
@@ -66,12 +128,13 @@ namespace Arctery
         {
             base.OnClick(e);
             if (Updater.Installing) return;
-            if (Updater.Latest != null)
+            if (Available)
                 Updater.Install(err => { var a = TrayApp.Instance; if (a != null && IsHandleCreated) BeginInvoke((Action)(() => a.UpdateFailed())); });
-            else if (!Updater.Checking)
+            else if (!Updater.Checking && !turning)
             {
                 manual = true;
                 note = null;
+                StartTurning();
                 Updater.CheckNow();
             }
             Refresh2();
@@ -96,12 +159,12 @@ namespace Arctery
             float s = Theme.P(18);
             var box = new RectangleF(Theme.P(24), (Height - s) / 2f, s, s);
             var st = g.Save();
-            if (Busy || manual)
+            if (turning)
             {
                 // the two arrows turn while it checks or installs
                 float cx = box.X + s / 2f, cy = box.Y + s / 2f;
                 g.TranslateTransform(cx, cy);
-                g.RotateTransform(Environment.TickCount % 900 * 0.4f);
+                g.RotateTransform((float)(Angle(Now) % 360));
                 g.TranslateTransform(-cx, -cy);
             }
             IconLib.Draw(g, avail ? "lucide:download" : "lucide:refresh-cw", box, c);

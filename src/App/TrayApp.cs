@@ -94,7 +94,7 @@ namespace Arctery
                 else if (e.Mode == PowerModes.Suspend) MarkAsleep();
             };
             // shutdown or sign-out: keep the last minutes of history
-            SystemEvents.SessionEnding += (s, e) => History.Save(true);
+            SystemEvents.SessionEnding += (s, e) => { Log.Write("Windows is ending the session: " + e.Reason); History.Save(true); };
 
             mainIcon = new NotifyIcon();
             mainIcon.Text = L.T("tray.searching");
@@ -356,7 +356,7 @@ namespace Arctery
                 m.Items.Add(auto);
                 m.Items.Add(new ToolStripSeparator());
                 var exit = new ToolStripMenuItem(L.T("menu.exit"));
-                exit.Click += (s2, e2) => ExitAll();
+                exit.Click += (s2, e2) => { Log.Write("Exit: chosen in the tray menu"); ExitAll(); };
                 m.Items.Add(exit);
                 e.Cancel = false;
             };

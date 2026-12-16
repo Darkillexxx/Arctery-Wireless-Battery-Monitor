@@ -59,6 +59,9 @@ namespace Arctery
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Write("Fatal: " + e.ExceptionObject);
                 Backup.ApplyStaged();   // a backup the user chose to restore, before anything is loaded
                 Application.Run(new TrayApp());
+                // every way out through the app ends here; a log without this line means the process was ended
+                // from outside (Task Manager, or the program that started it closed its whole process group)
+                Log.Write("Stopped");
             }
         }
     }

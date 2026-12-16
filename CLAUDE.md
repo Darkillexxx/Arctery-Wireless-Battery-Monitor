@@ -131,6 +131,14 @@ Log: `%APPDATA%\Arctery\log.txt` (start lines carry the version). `dev-watch.cmd
 - The session sets `NoDefaultCurrentDirectoryInExePath=1`, so `cmd /c build.cmd` from the project folder fails with
   "not recognized". Give `build.cmd` its full path; `install.cmd` calls `build.cmd` by name, so run it with the
   variable removed (`Remove-Item Env:NoDefaultCurrentDirectoryInExePath` first).
+- **Never leave Arctery running as a child of the Claude session.** Everything started from it lives in the Claude
+  app's job object, and when the app updates or restarts it closes the whole job: Arctery vanishes silently (no
+  "Stopped" line, no crash event; it happened on 4 and 16 December). After `install.cmd quiet`, write `quit.request`,
+  wait for the exit, and start it detached through WMI:
+  `Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{CommandLine='"%LOCALAPPDATA%\Programs\Arctery\Arctery.exe" --autostart'}`
+  (expand the path). The log ends every normal exit with "Stopped"; without it the process was ended from outside.
+- Write commit message files without a BOM (`[IO.File]::WriteAllText`); PowerShell 5 `Set-Content -Encoding utf8`
+  adds one and it ends up in the subject line.
 - Snapshots also include `confirm*.png` (the remove question in several languages), `restore*.png` (the restore
   question), `forget-*.png` and `general-end.png` (the bottom of General with the backup rows).
 

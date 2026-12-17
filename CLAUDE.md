@@ -69,7 +69,7 @@ without asking again.
    `--updated --wait <pid>` and exits.
 
 Last committed and pushed: **4.3.8** (smooth update-check spin, exit reason in the log). Last released: 4.3.7. The owner
-still has to publish v4.3.8. Check pi.github.com/repos/.../releases before saying a release is pending. Git pushes
+still has to publish v4.3.8. Check `api.github.com/repos/.../releases` before saying a release is pending. Git pushes
 from a Claude session work: the owner signed in to Git Credential Manager once.
 
 ## Layout

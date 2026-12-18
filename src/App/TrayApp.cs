@@ -511,7 +511,8 @@ namespace Arctery
             if (notifyExpired) mainIconUntil = DateTime.MinValue;
             bool held = heldBack.Count > 0 && ++heldTick % 3 == 0 && !NobodySees(); // a held warning can be shown now
             long due = System.Threading.Interlocked.Read(ref resyncAt);
-            if (due != 0 && DateTime.UtcNow.Ticks >= due)
+            // while History still pauses recording (a missed Resume) a Sync would be dropped: wait until it records again
+            if (due != 0 && DateTime.UtcNow.Ticks >= due && !History.Paused)
             {
                 System.Threading.Interlocked.CompareExchange(ref resyncAt, 0, due);
                 lastStoreVersion = -1;

@@ -69,7 +69,11 @@ without asking again.
    12 h, downloads the zip, checks the SHA-256, renames the running exe to `.old`, writes the new one, starts it with
    `--updated --wait <pid>` and exits.
 
-Last committed, pushed and released: **4.3.8** (released 16 December). Check `api.github.com/repos/.../releases` before saying a release is pending. Git pushes
+Last pushed and released: **4.3.8** (released 16 December). Unreleased fixes from the night of 17 to 18 December sit on
+top of it in local `main`, not yet pushed, and still carry version 4.3.8: before the next release the version must go to
+4.3.9 (three fields in `src/AssemblyInfo.cs` and `src/app.manifest`), or installed copies will not take it as an update
+and the tag would collide with v4.3.8. Check `git status` and `api.github.com/repos/.../releases` before saying what is
+pending. Git pushes
 from a Claude session work: the owner signed in to Git Credential Manager once.
 
 ## Layout

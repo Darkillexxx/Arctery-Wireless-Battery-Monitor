@@ -176,6 +176,8 @@ namespace Arctery
 
         public static void Asleep() { lock (gate) asleepTicks = 0; }
         public static void Woke() { lock (gate) asleepTicks = -1; }
+        // true while connected samples are not recorded, see Asleep()
+        public static bool Paused { get { lock (gate) return asleepTicks >= 0; } }
 
         // The app stops: every device ends with a gap now, not at the time of the last save.
         public static void MarkStopped()

@@ -202,12 +202,17 @@ namespace Arctery
                 bool isRange = raw[o + 12] != 0;
                 int lmin = BitConverter.ToInt32(raw, o + 40), lmax = BitConverter.ToInt32(raw, o + 44);
                 ushort bits = BitConverter.ToUInt16(raw, o + 18);
-                // Windows sign-extends the logical limits: a one-byte "Logical Maximum (0xFF)" of a 0..255 field
-                // arrives as -1. With a non-negative minimum the maximum is meant unsigned (Linux reads it the same way).
-                if (lmin >= 0 && lmax < lmin && bits > 0 && bits < 32) lmax = (int)((uint)lmax & ((1u << bits) - 1));
                 ushort umin = BitConverter.ToUInt16(raw, o + 56), umax = isRange ? BitConverter.ToUInt16(raw, o + 58) : umin;
                 ushort usage = 0;
-                if (page == PageGdc && UsageBattery >= umin && UsageBattery <= umax) usage = UsageBattery;
+                if (page == PageGdc && UsageBattery >= umin && UsageBattery <= umax)
+                {
+                    usage = UsageBattery;
+                    // Windows sign-extends the logical limits: a one-byte "Logical Maximum (0xFF)" of the 0..255
+                    // battery strength field arrives as -1. With a non-negative minimum it is meant unsigned (Linux
+                    // reads it the same way). Battery System page fields keep the signed value: there a -1 maximum
+                    // has always meant a plain percent, see the 0..100 fallback below.
+                    if (lmin >= 0 && lmax < lmin && bits > 0 && bits < 32) lmax = (int)((uint)lmax & ((1u << bits) - 1));
+                }
                 else if (page == PageBattery && UsageAbsCharge >= umin && UsageAbsCharge <= umax) usage = UsageAbsCharge;
                 else if (page == PageBattery && UsageRemaining >= umin && UsageRemaining <= umax && lmax <= 100) usage = UsageRemaining;
                 if (usage == 0) continue;

@@ -15,11 +15,15 @@ namespace Arctery
         {
             if (string.IsNullOrEmpty(s)) return DevKind.Other;
             s = s.ToLowerInvariant();
+            // the plain words first: "Xbox Wireless Headset" is a headset, not a controller
+            if (Has(s, "headset", "headphone")) return DevKind.Headset;
             if (Has(s, "controller", "gamepad", "dualsense", "dualshock", "xbox", "joy-con", "геймпад", "джойст")) return DevKind.Gamepad;
             if (Has(s, "keyboard", "клав", "blackwidow", "huntsman", "ornata", "deathstalker", "tkl", "mx keys", "k380", "g915", "g913", "g715")) return DevKind.Keyboard;
-            if (Has(s, "mouse", "мыш", "deathadder", "viper", "basilisk", "naga", "orochi", "cobra", "superlight", "superstrike", "g502", "g305", "g703", "g903", "mx master", "mx anywhere", "trackball")) return DevKind.Mouse;
-            if (Has(s, "headset", "headphone", "наушн", "гарнит", "buds", "airpods", "blackshark", "kraken", "barracuda", "nari", "hammerhead", "wh-", "wf-", "beats", "bose", "arctis", "hands-free", "earphone", "g733", "g435", "cloud", "nova", "virtuoso", "inzone", "maxwell", "voyager", "evolve", "pulse")) return DevKind.Headset;
-            if (Has(s, "speaker", "колонк", "soundbar")) return DevKind.Speaker;
+            if (Has(s, "mouse", "мыш", "deathadder", "viper", "basilisk", "naga", "orochi", "cobra", "superlight", "superstrike", "g502", "g305", "g703", "g903", "pulsefire", "mx master", "mx anywhere", "trackball")) return DevKind.Mouse;
+            // speakers from brands that also make headphones; other SoundLink names are headphones
+            if (Has(s, "speaker", "колонк", "soundbar", "soundlink flex", "soundlink revolve", "soundlink micro", "soundlink color",
+                    "soundlink max", "soundlink mini", "beats pill")) return DevKind.Speaker;
+            if (Has(s, "наушн", "гарнит", "buds", "airpods", "blackshark", "kraken", "barracuda", "nari", "hammerhead", "wh-", "wf-", "beats", "bose", "arctis", "hands-free", "earphone", "g733", "g435", "cloud", "nova", "virtuoso", "inzone", "maxwell", "voyager", "evolve", "pulse")) return DevKind.Headset;
             return DevKind.Other;
         }
 

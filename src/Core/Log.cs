@@ -29,7 +29,7 @@ namespace Arctery
                         if (File.Exists(prev)) File.Delete(prev);
                         File.Move(p, prev);
                     }
-                    File.AppendAllText(p, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + msg + Environment.NewLine, Encoding.UTF8);
+                    File.AppendAllText(p, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + "  " + msg + Environment.NewLine, Encoding.UTF8);
                 }
             }
             catch { }

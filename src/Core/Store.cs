@@ -100,11 +100,13 @@ namespace Arctery
         const int LevelSettleMs = 15000;
         static readonly Dictionary<string, KeyValuePair<int, DateTime>> pendingLevel = new Dictionary<string, KeyValuePair<int, DateTime>>();
 
+        // The settle times above are measured in UTC: local time can go back an hour (daylight saving) or more
+        // (a time zone change), and a change would then stay pending until the clock caught up.
         public static void CommitPending()
         {
             lock (sync)
             {
-                var now = DateTime.Now;
+                var now = DateTime.UtcNow;
                 foreach (var k in pendingLevel.Keys.ToList())
                 {
                     var pl = pendingLevel[k];
@@ -163,7 +165,7 @@ namespace Arctery
                 if (old != null && old.Connected && old.Percent >= 0 && (!c.Connected || c.Percent < 0))
                 {
                     KeyValuePair<DateTime, DeviceState> pg;
-                    DateTime since = pendingGone.TryGetValue(c.Key, out pg) ? pg.Key : DateTime.Now;
+                    DateTime since = pendingGone.TryGetValue(c.Key, out pg) ? pg.Key : DateTime.UtcNow;
                     pendingGone[c.Key] = new KeyValuePair<DateTime, DeviceState>(since, c);
                     return;
                 }
@@ -172,7 +174,7 @@ namespace Arctery
                 {
                     KeyValuePair<int, DateTime> pl;
                     if (!pendingLevel.TryGetValue(c.Key, out pl) || pl.Key != c.Percent)
-                        pendingLevel[c.Key] = new KeyValuePair<int, DateTime>(c.Percent, DateTime.Now);
+                        pendingLevel[c.Key] = new KeyValuePair<int, DateTime>(c.Percent, DateTime.UtcNow);
                     c.Percent = old.Percent; // keep showing the previous level for now
                 }
                 else pendingLevel.Remove(c.Key);
@@ -180,7 +182,7 @@ namespace Arctery
                 {
                     KeyValuePair<bool, DateTime> pc;
                     if (!pendingCharge.TryGetValue(c.Key, out pc) || pc.Key != c.Charging)
-                        pendingCharge[c.Key] = new KeyValuePair<bool, DateTime>(c.Charging, DateTime.Now);
+                        pendingCharge[c.Key] = new KeyValuePair<bool, DateTime>(c.Charging, DateTime.UtcNow);
                     c.Charging = old.Charging; // keep showing the previous value for now
                 }
                 else pendingCharge.Remove(c.Key);
@@ -200,7 +202,7 @@ namespace Arctery
                 {
                     var c = d.Clone();
                     c.Connected = false;
-                    pendingGone[key] = new KeyValuePair<DateTime, DeviceState>(DateTime.Now, c);
+                    pendingGone[key] = new KeyValuePair<DateTime, DeviceState>(DateTime.UtcNow, c);
                 }
             }
         }

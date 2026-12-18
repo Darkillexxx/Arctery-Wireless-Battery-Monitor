@@ -46,6 +46,7 @@ namespace Arctery
         int forgottenSeen;
         int heldTick;
         int lastStoreVersion = -1, lastThemeVersion = -1, lastIconSize = -1;
+        long resyncAt; // UTC ticks of a forced Sync after sleep (0: none), set from the power event, see its handler
         volatile bool themeDirty;
         DateTime nextTrim = DateTime.UtcNow.AddSeconds(40);
         DateTime mainIconUntil = DateTime.MinValue;
@@ -90,8 +91,20 @@ namespace Arctery
             SystemEvents.UserPreferenceChanged += (s, e) => themeDirty = true;
             SystemEvents.PowerModeChanged += (s, e) =>
             {
-                if (e.Mode == PowerModes.Resume) Poller.RunAllNow();
-                else if (e.Mode == PowerModes.Suspend) MarkAsleep();
+                if (e.Mode == PowerModes.Resume)
+                {
+                    // A device that still reports the same level does not change the Store, so nothing would record
+                    // it as connected again after the sleep marker: one Sync once the sources have answered does.
+                    History.Woke();
+                    Poller.RunAllNow();
+                    System.Threading.Interlocked.Exchange(ref resyncAt, DateTime.UtcNow.AddSeconds(6).Ticks);
+                }
+                else if (e.Mode == PowerModes.Suspend)
+                {
+                    MarkAsleep();
+                    // only matters if the PC did not really sleep, see History.Asleep
+                    System.Threading.Interlocked.Exchange(ref resyncAt, DateTime.UtcNow.AddSeconds(65).Ticks);
+                }
             };
             // shutdown or sign-out: keep the last minutes of history
             SystemEvents.SessionEnding += (s, e) => { Log.Write("Windows is ending the session: " + e.Reason); History.Save(true); };
@@ -481,6 +494,12 @@ namespace Arctery
             bool notifyExpired = mainIconUntil != DateTime.MinValue && DateTime.Now > mainIconUntil;
             if (notifyExpired) mainIconUntil = DateTime.MinValue;
             bool held = heldBack.Count > 0 && ++heldTick % 3 == 0 && !NobodySees(); // a held warning can be shown now
+            long due = System.Threading.Interlocked.Read(ref resyncAt);
+            if (due != 0 && DateTime.UtcNow.Ticks >= due)
+            {
+                System.Threading.Interlocked.CompareExchange(ref resyncAt, 0, due);
+                lastStoreVersion = -1;
+            }
             if (Store.Version != lastStoreVersion || Render.ThemeVersion != lastThemeVersion || size != lastIconSize || searching || notifyExpired || held)
                 Sync();
             else if (++tickCount % 2 == 0)
@@ -569,6 +588,7 @@ namespace Arctery
         {
             timer.Stop();
             animTimer.Stop();
+            History.MarkStopped();
             History.Save(true);
             foreach (var e in entries.Values)
             {
@@ -589,6 +609,7 @@ namespace Arctery
         {
             try
             {
+                History.Asleep();
                 foreach (var d in Store.Snapshot())
                 {
                     if (!d.Connected) continue;

@@ -183,6 +183,13 @@ namespace Arctery
                         if (h != null)
                         {
                             h.Imported = new Dictionary<string, long>();
+                            // the devices were last seen when the backup was made: without an end there, the time up
+                            // to now would count as hours of use at the old level (the restored file is new)
+                            DateTime made;
+                            if (!DateTime.TryParse(info.Created, System.Globalization.CultureInfo.InvariantCulture,
+                                System.Globalization.DateTimeStyles.AssumeLocal, out made))
+                                made = za.GetEntry("history.json").LastWriteTime.UtcDateTime;
+                            History.EndAt(h, (long)(made.ToUniversalTime() - History.Epoch).TotalSeconds);
                             SafeFile.Write(Path.Combine(Log.Dir, "history.json"), ser.Serialize(h));
                         }
                     }

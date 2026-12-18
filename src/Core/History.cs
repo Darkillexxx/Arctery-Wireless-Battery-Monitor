@@ -40,6 +40,7 @@ namespace Arctery
         static readonly object gate = new object(); // history is also extended from a background thread (Razer log import)
         static bool dirty;
         static DateTime lastSave = DateTime.UtcNow;
+        static DateTime lastTouch = DateTime.UtcNow;
         internal static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         const long KeepSeconds = 10 * 24 * 3600; // a week on the daily chart + margin
 
@@ -129,7 +130,18 @@ namespace Arctery
         {
             lock (gate)
             {
-                if (!dirty) return;
+                if (!force && asleepTicks >= 0 && ++asleepTicks >= 60) asleepTicks = -1; // see Asleep()
+                if (!dirty)
+                {
+                    // Load takes the file time as the moment the app stopped. With nothing new to save it would be
+                    // the last level change, hours ago, after a sign-out or a kill: keep the time close to now.
+                    if ((force || (DateTime.UtcNow - lastTouch).TotalMinutes >= 5) && File.Exists(FilePath))
+                    {
+                        try { File.SetLastWriteTimeUtc(FilePath, DateTime.UtcNow); } catch { }
+                        lastTouch = DateTime.UtcNow;
+                    }
+                    return;
+                }
                 if (!force && (DateTime.UtcNow - lastSave).TotalMinutes < 2) return; // the file is tiny — save often so history is not lost
                 try
                 {
@@ -137,7 +149,7 @@ namespace Arctery
                     ser.MaxJsonLength = int.MaxValue;
                     SafeFile.Write(FilePath, ser.Serialize(fd));
                     dirty = false;
-                    lastSave = DateTime.UtcNow;
+                    lastSave = lastTouch = DateTime.UtcNow;
                 }
                 catch (Exception ex) { Log.Write("History save: " + ex.Message); }
             }
@@ -157,6 +169,39 @@ namespace Arctery
         // "Device disconnected" marker — percent 127 (real values are 0…100).
         public const int Offline = 127;
 
+        // Between "the PC goes to sleep" and "it woke up" connected samples are not recorded: a Sync in the last
+        // second before the freeze would count the whole night as time in use. Ticks stop while the PC sleeps, so a
+        // minute of ticks means it did not really sleep (no Resume came), and recording goes on.
+        static int asleepTicks = -1;
+
+        public static void Asleep() { lock (gate) asleepTicks = 0; }
+        public static void Woke() { lock (gate) asleepTicks = -1; }
+
+        // The app stops: every device ends with a gap now, not at the time of the last save.
+        public static void MarkStopped()
+        {
+            lock (gate)
+            {
+                if (EndAt(fd, Now())) dirty = true;
+            }
+        }
+
+        // Adds a "disconnected" marker at time t to every list that does not end with one (and ends before t).
+        public static bool EndAt(HistoryFile h, long t)
+        {
+            if (h == null || h.S == null) return false;
+            bool any = false;
+            foreach (var l in h.S.Values)
+            {
+                if (l == null || l.Count == 0) continue;
+                var last = Unpack(l[l.Count - 1]);
+                if (last.P == Offline || last.T > t) continue;
+                l.Add(t * 512 + Offline);
+                any = true;
+            }
+            return any;
+        }
+
         // Only changes of level, charging mode and connection are recorded — a few dozen samples a day.
         public static void Record(DeviceState d)
         {
@@ -174,7 +219,7 @@ namespace Arctery
                     }
                     return;
                 }
-                if (d.Percent < 0) return;
+                if (d.Percent < 0 || asleepTicks >= 0) return;
                 if (l == null)
                 {
                     l = new List<long>();
@@ -457,7 +502,12 @@ namespace Arctery
 
         public static string Format(double hours)
         {
-            if (hours < 1) return L.F("t.min", Math.Max(1, (int)Math.Round(hours * 60)));
+            if (hours < 1)
+            {
+                int mins = (int)Math.Round(hours * 60);
+                if (mins < 60) return L.F("t.min", Math.Max(1, mins));
+                return L.F("t.h", 1);
+            }
             if (hours < 10)
             {
                 int h = (int)hours;

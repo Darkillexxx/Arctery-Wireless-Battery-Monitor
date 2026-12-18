@@ -105,5 +105,7 @@ namespace Arctery
     }
 }
 ''' % (', '.join('"%s"'%c for c in codes), ', '.join('"%s"'%n for n in names), data)
-io.open(os.path.join(ROOT,'src','Localization','L.g.cs'),'w',encoding='utf-8').write(out)
-print(len(rows))
+# lint.py imports this module and compares `out` with the committed file, so a forgotten run is caught.
+if __name__ == '__main__':
+    io.open(os.path.join(ROOT,'src','Localization','L.g.cs'),'w',encoding='utf-8').write(out)
+    print(len(rows))

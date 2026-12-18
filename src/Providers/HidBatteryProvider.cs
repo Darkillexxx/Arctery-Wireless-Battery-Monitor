@@ -149,9 +149,11 @@ namespace Arctery
                     if (caps.UsagePage == PagePowerDevice || noBattery.Contains(path)) return null;
 
                     int pct; bool charging;
-                    bool has;
-                    if (TryType(h, pd, Feature, caps.NumberFeatureValueCaps, caps.FeatureReportByteLength, out pct, out charging, out has)
-                        || TryType(h, pd, Input, caps.NumberInputValueCaps, caps.InputReportByteLength, out pct, out charging, out has))
+                    // one flag per report type: the input pass must not clear a battery field the feature pass found
+                    // (a sleeping device answers 0 there, and the path would be ignored until it is unplugged)
+                    bool hasF, hasI = false;
+                    if (TryType(h, pd, Feature, caps.NumberFeatureValueCaps, caps.FeatureReportByteLength, out pct, out charging, out hasF)
+                        || TryType(h, pd, Input, caps.NumberInputValueCaps, caps.InputReportByteLength, out pct, out charging, out hasI))
                     {
                         var f = new Found();
                         f.Vid = attr.VendorID;
@@ -164,7 +166,7 @@ namespace Arctery
                         f.Key = "hid:" + vp + (string.IsNullOrEmpty(serial) ? "" : ":" + serial);
                         return f;
                     }
-                    if (!has) noBattery.Add(path);
+                    if (!hasF && !hasI) noBattery.Add(path);
                     return null;
                 }
                 finally { Native.HidD_FreePreparsedData(pd); }
@@ -198,6 +200,10 @@ namespace Arctery
                 ushort link = BitConverter.ToUInt16(raw, o + 6);
                 bool isRange = raw[o + 12] != 0;
                 int lmin = BitConverter.ToInt32(raw, o + 40), lmax = BitConverter.ToInt32(raw, o + 44);
+                ushort bits = BitConverter.ToUInt16(raw, o + 18);
+                // Windows sign-extends the logical limits: a one-byte "Logical Maximum (0xFF)" of a 0..255 field
+                // arrives as -1. With a non-negative minimum the maximum is meant unsigned (Linux reads it the same way).
+                if (lmin >= 0 && lmax < lmin && bits > 0 && bits < 32) lmax = (int)((uint)lmax & ((1u << bits) - 1));
                 ushort umin = BitConverter.ToUInt16(raw, o + 56), umax = isRange ? BitConverter.ToUInt16(raw, o + 58) : umin;
                 ushort usage = 0;
                 if (page == PageGdc && UsageBattery >= umin && UsageBattery <= umax) usage = UsageBattery;

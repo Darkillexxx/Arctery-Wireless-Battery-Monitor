@@ -27,6 +27,9 @@ for r in rows:
     for i, cell in enumerate(parts[1:]):
         if not cell: err('i18n: %s is empty in column %d' % (key, i + 1))
         elif sorted(set(re.findall(r'\{\d\}', cell))) != want: err('i18n: %s — placeholders differ in column %d' % (key, i + 1))
+        # the owner's text rule: only commas and periods, no parentheses, dashes or middle dots
+        elif re.search(u'[()–—·（）]', re.sub(r'\{\d\}', '', cell)):
+            err('i18n: %s has a parenthesis, dash or middle dot in column %d' % (key, i + 1))
 if len(set(keys)) != len(keys): err('i18n: duplicate keys')
 literals = set(re.findall(r'"([a-z0-9_.]+)"', src))
 for k in keys:

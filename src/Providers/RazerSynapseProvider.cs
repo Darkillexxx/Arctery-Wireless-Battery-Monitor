@@ -284,9 +284,10 @@ namespace Arctery
                     ParseV4(root, ParseTs(last.Groups["ts"].Value));
                     break;
                 }
-                foreach (var f in tray) filePos[f.FullName] = f.Length;
+                // start positions from the open files: the listing's size lags behind while Synapse writes,
+                // and the first poll would then replay an old snapshot from the gap
+                foreach (var f in tray) { try { ReadNew(f, 0); } catch { } }
                 v4Ready = true;
-                StartBackfill(dir);
             }
             else
             {
@@ -313,6 +314,9 @@ namespace Arctery
                 if (chunk.Length > 0) ScanFast(chunk, pid, events);
             }
             ApplyFast(events);
+            // only once a device is known: the backfill keeps events of known devices only, yet marks every file
+            // as imported, so starting it while Synapse still lists nothing would lose that history for good
+            if (!backfillStarted && known.Count > 0) StartBackfill(dir);
             return true;
         }
 
@@ -400,7 +404,15 @@ namespace Arctery
                 if (fm.Groups["pid"].Success) int.TryParse(fm.Groups["pid"].Value, out pid);
                 long from = History.ImportedOffset(f.Name);
                 if (from < 0 || from > f.Length) from = 0;
-                if (from >= f.Length) continue;
+                // Synapse reuses the numbered names of rotated logs: the offset only belongs to the file that starts
+                // with the same first line. No stored mark (older history) keeps the offset as it is.
+                long mark = FirstLineMark(f.FullName), stored = History.ImportedOffset(f.Name + "#t");
+                if (mark > 0 && stored > 0 && stored != mark) from = 0;
+                if (from >= f.Length)
+                {
+                    if (mark > 0 && stored != mark) History.SetImported(f.Name + "#t", mark);
+                    continue;
+                }
                 using (var fs = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 {
                     fs.Seek(from, SeekOrigin.Begin);
@@ -421,6 +433,7 @@ namespace Arctery
                     }
                     bytes += pos - from;
                     History.SetImported(f.Name, pos - carry.Count);
+                    if (mark > 0) History.SetImported(f.Name + "#t", mark);
                 }
             }
             if (events.Count == 0) return;
@@ -453,6 +466,24 @@ namespace Arctery
             }
             History.Save(true);
             Log.Write("Razer backfill: " + (bytes / 1024) + " KB of Synapse logs, " + added + " states");
+        }
+
+        // The time of a log's first line, in milliseconds since 1970, or 0 when it cannot be read.
+        static long FirstLineMark(string path)
+        {
+            try
+            {
+                var buf = new byte[64];
+                int n;
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    n = fs.Read(buf, 0, buf.Length);
+                var m = TsRx.Match(Encoding.UTF8.GetString(buf, 0, n).TrimStart('\uFEFF'));
+                if (!m.Success) return 0;
+                var ts = ParseTs(m.Groups["ts"].Value);
+                if (ts == DateTime.MinValue) return 0;
+                return (long)(ts - new DateTime(1970, 1, 1)).TotalMilliseconds;
+            }
+            catch { return 0; }
         }
 
         static void ScanFast(string chunk, int pid, List<FastEvent> outList)

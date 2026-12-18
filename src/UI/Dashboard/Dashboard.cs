@@ -88,6 +88,8 @@ namespace Arctery
             Action onUpdate = () => { if (IsHandleCreated && !IsDisposed) BeginInvoke((Action)(() => { UpdateUpdateRow(); footer.Refresh2(); })); };
             Updater.Changed += onUpdate;
             FormClosed += (s, e) => Updater.Changed -= onUpdate;
+            // a window that is disposed without being shown (warm-up, self-test) never raises FormClosed
+            Disposed += (s, e) => Updater.Changed -= onUpdate;
             UpdateUpdateRow();
 
             anim = new System.Windows.Forms.Timer();
@@ -1166,7 +1168,7 @@ namespace Arctery
             updButton = new FlatButton(L.T("upd.check"), false, "lucide:download");
             updButton.Click += (o, e) =>
             {
-                if (Updater.Latest != null) Updater.Install(err => { var a = TrayApp.Instance; if (a != null) BeginInvoke((Action)(() => a.UpdateFailed())); });
+                if (Updater.Latest != null) Updater.Install(err => { var a = TrayApp.Instance; if (a != null) a.UpdateFailedFromAnyThread(); });
                 else Updater.CheckNow();
             };
             updRow = Row("lucide:download", "", "", updButton);
@@ -1174,7 +1176,11 @@ namespace Arctery
             UpdateUpdateRow();
             st.Controls.Add(new SectionLabel(L.T("sec.help")));
             var report = new FlatButton(L.T("btn.report"), false, "lucide:file-text");
-            report.Click += (o, e) => DeviceReport.CreateAndShow();
+            report.Click += (o, e) =>
+            {
+                report.Enabled = false;   // the report takes a moment, a second click would only start it again
+                DeviceReport.CreateAndShow(() => { if (!report.IsDisposed) report.Enabled = true; });
+            };
             st.Controls.Add(Row("lucide:flag", L.T("about.report"), L.T("about.report.desc"), report));
             st.Controls.Add(new SectionLabel(L.T("sec.credits")));
             st.Controls.Add(Row("lucide:sparkles", L.T("about.icons"),

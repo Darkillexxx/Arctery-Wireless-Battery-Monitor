@@ -45,6 +45,18 @@ namespace Arctery
             bool created;
             using (var mutex = new Mutex(true, "Arctery_SingleInstance_7F3A", out created))
             {
+                // started by the running copy (update, restore): it may take longer than WaitForOld to exit, and
+                // it never releases the lock, so the lock comes back abandoned
+                if (!created && (JustUpdated || restore))
+                {
+                    try { created = mutex.WaitOne(30000); }
+                    catch (AbandonedMutexException) { created = true; }
+                    if (!created)
+                    {
+                        Log.Write("Start: the previous copy did not exit" + (restore ? ", restore dropped" : ""));
+                        if (restore) Backup.DropStaged();
+                    }
+                }
                 if (!created)
                 {
                     // Arctery already runs — the user started it again because they want to see it
@@ -57,8 +69,14 @@ namespace Arctery
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.ThreadException += (s, e) => Log.Write("UI: " + e.Exception);
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Write("Fatal: " + e.ExceptionObject);
-                Backup.ApplyStaged();   // a backup the user chose to restore, before anything is loaded
-                Application.Run(new TrayApp());
+                // a backup the user chose to restore, before anything is loaded; one left from an earlier try is
+                // not applied without asking
+                if (restore) Backup.ApplyStaged();
+                else Backup.DropStaged();
+                var app = new TrayApp();
+                // the new version got through its start: only now the previous one is not needed as a fallback
+                if (JustUpdated) Updater.DropOld();
+                Application.Run(app);
                 // every way out through the app ends here; a log without this line means the process was ended
                 // from outside (Task Manager, or the program that started it closed its whole process group)
                 Log.Write("Stopped");

@@ -18,17 +18,45 @@ namespace Arctery
     {
         public const string IssueUrl = "https://github.com/Darkillexxx/Arctery-Wireless-Battery-Monitor/issues/new?title=Device%20not%20shown&body=Device%20name%20and%20model%3A%0A%0AAttach%20arctery-device-report.txt%20below.";
 
-        public static void CreateAndShow()
+        static volatile bool busy;
+
+        // Off the UI thread: feature requests to a sleeping wireless device can take seconds each, and the UI
+        // thread also draws the taskbar bar. done runs on the caller's thread when the report is written or failed.
+        public static void CreateAndShow(Action done)
+        {
+            if (busy) { if (done != null) done(); return; }   // one is being made, it opens when ready
+            busy = true;
+            var ui = System.Threading.SynchronizationContext.Current;
+            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string path = Create();
+                busy = false;
+                // the shell calls go back to the UI thread (an STA thread, as the shell expects)
+                Action finish = () =>
+                {
+                    if (path != null)
+                    {
+                        try { Process.Start("explorer.exe", "/select,\"" + path + "\""); } catch { }
+                        try { Process.Start(IssueUrl); } catch { }
+                    }
+                    if (done != null) try { done(); } catch { }
+                };
+                if (ui != null) ui.Post(__ => finish(), null);
+                else finish();
+            });
+        }
+
+        // the report file, or null when it could not be written
+        static string Create()
         {
             string path = Path.Combine(Log.Dir, "arctery-device-report.txt");
             try
             {
                 Directory.CreateDirectory(Log.Dir);
                 File.WriteAllText(path, Build(), new UTF8Encoding(false));
+                return path;
             }
-            catch (Exception ex) { Log.Write("device report: " + ex.Message); return; }
-            try { Process.Start("explorer.exe", "/select,\"" + path + "\""); } catch { }
-            try { Process.Start(IssueUrl); } catch { }
+            catch (Exception ex) { Log.Write("device report: " + ex.Message); return null; }
         }
 
         static string Build()

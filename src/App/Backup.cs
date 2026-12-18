@@ -130,12 +130,27 @@ namespace Arctery
             var psi = new ProcessStartInfo(exe, "--restore --wait " + Process.GetCurrentProcess().Id);
             psi.WorkingDirectory = Path.GetDirectoryName(exe);
             psi.UseShellExecute = true;
-            Process.Start(psi);
+            // the new copy did not start: the user stays on the current data, and the zip must not be applied
+            // at some later start without asking
+            try { Process.Start(psi); }
+            catch
+            {
+                try { File.Delete(Staged); } catch { }
+                throw;
+            }
             var app = TrayApp.Instance;
             if (app != null) app.QuitFromAnyThread();
         }
 
-        // At start, before settings and history are loaded: puts a waiting backup in place.
+        // At an ordinary start: a backup left waiting (the restore copy never got to it) was not asked for now.
+        public static void DropStaged()
+        {
+            if (!File.Exists(Staged)) return;
+            try { File.Delete(Staged); Log.Write("Backup: a waiting restore was not applied and is dropped"); }
+            catch (Exception ex) { Log.Write("Backup: " + ex.Message); }
+        }
+
+        // At start with --restore, before settings and history are loaded: puts the waiting backup in place.
         public static void ApplyStaged()
         {
             if (!File.Exists(Staged)) return;

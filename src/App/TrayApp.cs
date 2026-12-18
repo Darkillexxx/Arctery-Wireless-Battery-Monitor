@@ -152,7 +152,8 @@ namespace Arctery
             if (!TestMode)
             {
                 Updater.Start();
-                Updater.Changed += () => { if (ui != null) ui.Post(_ => { if (mainIcon != null) mainIcon.ContextMenuStrip = BuildMenu(null); OfferUpdate(); }, null); };
+                // the tray menu builds its items, the update item too, each time it opens: no rebuild here
+                Updater.Changed += () => { if (ui != null) ui.Post(_ => OfferUpdate(), null); };
             }
             if (Program.JustUpdated)
             {
@@ -348,7 +349,7 @@ namespace Arctery
                 {
                     var up = new ToolStripMenuItem(L.F("tray.update", Updater.Latest));
                     up.Font = new Font(up.Font, FontStyle.Bold);
-                    up.Click += (s2, e2) => Updater.Install(err => { if (uiContext != null) uiContext.Post(_ => UpdateFailed(), null); });
+                    up.Click += (s2, e2) => Updater.Install(err => UpdateFailedFromAnyThread());
                     m.Items.Add(up);
                     m.Items.Add(new ToolStripSeparator());
                 }
@@ -443,7 +444,9 @@ namespace Arctery
         public void LanguageChanged(string page)
         {
             L.Apply(Settings.Language);
+            var oldMenu = mainIcon.ContextMenuStrip;
             mainIcon.ContextMenuStrip = BuildMenu(null);
+            if (oldMenu != null) oldMenu.Dispose();   // an opened strip keeps its window until disposed
             if (dashboard != null && !dashboard.IsDisposed) dashboard.Relocalize(page);
             lastStoreVersion = -1;
         }
@@ -646,6 +649,13 @@ namespace Arctery
         {
             Notify(L.T("upd.failed"), L.T("upd.failed.desc"), "lucide:download", Theme.Accent, false);
             try { Process.Start(Updater.ReleasesPage); } catch { }
+        }
+
+        // from the updater's thread: through the app's own context, which outlives the settings window that
+        // may have started the update and been closed since
+        public void UpdateFailedFromAnyThread()
+        {
+            if (uiContext != null) uiContext.Post(_ => UpdateFailed(), null);
         }
 
         bool Notify(string title, string text, string iconId, Color tint, bool sound)

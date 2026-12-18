@@ -155,7 +155,10 @@ namespace Arctery
                 {
                     Log.Write("update failed: " + err);
                     Fire();
-                    if (onError != null) onError(err);
+                    // the callback must not end the process: an exception here would be unhandled on a pool thread
+                    if (onError != null)
+                        try { onError(err); }
+                        catch (Exception ex) { Log.Write("update failed callback: " + ex.Message); }
                 }
             });
         }
@@ -205,7 +208,21 @@ namespace Arctery
             var psi = new ProcessStartInfo(path, "--updated --wait " + Process.GetCurrentProcess().Id);
             psi.WorkingDirectory = dir;
             psi.UseShellExecute = true;
-            Process.Start(psi);
+            try { Process.Start(psi); }
+            catch
+            {
+                // the new exe cannot start (antivirus, broken file): put the running one back, so the Run entry
+                // and the next update find a working Arctery.exe and no .old in the way
+                try
+                {
+                    string bad = path + ".bad";
+                    try { if (File.Exists(bad)) File.Delete(bad); } catch { }
+                    if (File.Exists(path)) { try { File.Move(path, bad); } catch { File.Delete(path); } }
+                    File.Move(old, path);
+                }
+                catch (Exception rb) { Log.Write("update: rollback failed, " + rb.Message); }
+                throw;
+            }
             var app = TrayApp.Instance;
             if (app != null) app.QuitFromAnyThread();
             return null;
@@ -230,17 +247,24 @@ namespace Arctery
                 try { using (var p = Process.GetProcessById(pid)) p.WaitForExit(15000); } catch { }
         }
 
-        // the new copy, started by Swap: wait for the old one, then tidy up
+        // the new copy, started by Swap: wait for the old one; its file stays until this copy has started (DropOld)
         public static void AfterStart(string[] args)
         {
             WaitForOld(args);
+        }
+
+        // the new copy got through its start: the previous version is no longer needed as a fallback
+        public static void DropOld()
+        {
             try
             {
-                string old = Process.GetCurrentProcess().MainModule.FileName + ".old";
+                string path = Process.GetCurrentProcess().MainModule.FileName;
+                string old = path + ".old";
                 for (int k = 0; k < 10 && File.Exists(old); k++)
                 {
                     try { File.Delete(old); } catch { Thread.Sleep(300); }
                 }
+                try { if (File.Exists(path + ".bad")) File.Delete(path + ".bad"); } catch { }
             }
             catch { }
         }

@@ -129,7 +129,7 @@ namespace Arctery
             base.OnClick(e);
             if (Updater.Installing) return;
             if (Available)
-                Updater.Install(err => { var a = TrayApp.Instance; if (a != null && IsHandleCreated) BeginInvoke((Action)(() => a.UpdateFailed())); });
+                Updater.Install(err => { var a = TrayApp.Instance; if (a != null) a.UpdateFailedFromAnyThread(); });
             else if (!Updater.Checking && !turning)
             {
                 manual = true;

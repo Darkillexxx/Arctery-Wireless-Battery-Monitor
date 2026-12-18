@@ -82,7 +82,8 @@ namespace Arctery
                     var d = new DeviceState();
                     d.Key = f.Key;
                     d.Source = Src;
-                    d.Name = string.IsNullOrEmpty(f.Name) ? "Wireless device" : f.Name;
+                    // no product string: no name, the UI shows the localized kind (TrayApp.BaseName)
+                    d.Name = f.Name ?? "";
                     d.Kind = KindGuess.FromText(d.Name);
                     if (d.Kind == DevKind.Other)
                     {

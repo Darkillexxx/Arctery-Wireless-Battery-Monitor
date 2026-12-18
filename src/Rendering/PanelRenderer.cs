@@ -47,7 +47,7 @@ namespace Arctery
             string head = name + L.Comma + d.Percent + "%";
             string est = History.Estimate(d);
             if (d.Charging) return head + "\n" + L.Cap(L.T("st.charging")) + (est != null ? L.Comma + L.F("st.tofull", est) : "");
-            return est != null ? head + "\n" + L.F("st.left", est) : head;
+            return est != null ? head + "\n" + L.Cap(L.F("st.left", est)) : head;
         }
 
         // bg == Color.Empty — transparent background (for the taskbar), otherwise filled (for the preview in settings).

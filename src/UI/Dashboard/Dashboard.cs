@@ -761,8 +761,8 @@ namespace Arctery
             var ds = TrayApp.Settings.For(key);
             if (!string.IsNullOrEmpty(ds.CustomName)) return ds.CustomName;
             var d = app.LastSnapshot.FirstOrDefault(x => x.Key == key);
-            if (d != null && !string.IsNullOrEmpty(d.Name)) return d.Name;
-            return ds.LastName ?? key;
+            if (d != null) return TrayApp.BaseName(d.Name, d.Kind);
+            return ds.LastName != null ? TrayApp.BaseName(ds.LastName, KindOf(key)) : key;
         }
 
         // Called on any data change (from TrayApp.Sync).

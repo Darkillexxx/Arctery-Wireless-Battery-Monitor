@@ -60,7 +60,15 @@ namespace Arctery
         string DisplayName(DeviceSettings ds)
         {
             var d = State;
-            return !string.IsNullOrEmpty(ds.CustomName) ? ds.CustomName : (d != null ? d.Name : (ds.LastName ?? Key));
+            if (!string.IsNullOrEmpty(ds.CustomName)) return ds.CustomName;
+            if (d != null) return TrayApp.BaseName(d.Name, d.Kind);
+            return ds.LastName != null ? TrayApp.BaseName(ds.LastName, SavedKind(ds)) : Key;
+        }
+
+        static DevKind SavedKind(DeviceSettings ds)
+        {
+            try { return (DevKind)Enum.Parse(typeof(DevKind), ds.Kind ?? "Other"); }
+            catch { return DevKind.Other; }
         }
 
         protected override void OnClick(EventArgs e)
@@ -107,9 +115,7 @@ namespace Arctery
             Color circle = string.IsNullOrEmpty(ds.IconColor) ? acc : ic;
             using (var b = new SolidBrush(Color.FromArgb(connected ? 40 : 18, circle))) g.FillEllipse(b, pad, cy, cd, cd);
             float isz = cd * 0.52f;
-            string kindKind = ds.Kind ?? "Other";
-            DevKind kind = d != null ? d.Kind : DevKind.Other;
-            if (d == null) { try { kind = (DevKind)Enum.Parse(typeof(DevKind), kindKind); } catch { } }
+            DevKind kind = d != null ? d.Kind : SavedKind(ds);
             Render.DrawMark(g, TrayApp.IconFor(ds, kind), ds.CustomImage, ds.CustomText,
                             new RectangleF(pad + (cd - isz) / 2f, cy + (cd - isz) / 2f, isz, isz), ic);
 

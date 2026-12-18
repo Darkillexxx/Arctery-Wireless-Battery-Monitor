@@ -275,7 +275,7 @@ namespace Arctery
         public string DisplayName(DeviceState d)
         {
             var ds = Settings.Peek(d.Key);
-            return string.IsNullOrEmpty(ds.CustomName) ? d.Name : ds.CustomName;
+            return string.IsNullOrEmpty(ds.CustomName) ? BaseName(d.Name, d.Kind) : ds.CustomName;
         }
 
         // Short name for tooltips: the user's own name (if set), otherwise the device type.
@@ -283,7 +283,19 @@ namespace Arctery
         {
             var ds = Settings.Peek(d.Key);
             if (!string.IsNullOrEmpty(ds.CustomName)) return ds.CustomName;
-            switch (d.Kind)
+            return KindName(d.Kind);
+        }
+
+        // The name a device reports; a receiver without a product string has none, then the localized type.
+        // "Wireless device" is the English stand-in that older versions saved for such receivers.
+        public static string BaseName(string name, DevKind kind)
+        {
+            return string.IsNullOrEmpty(name) || name == "Wireless device" ? KindName(kind) : name;
+        }
+
+        public static string KindName(DevKind kind)
+        {
+            switch (kind)
             {
                 case DevKind.Mouse: return L.T("sample.mouse");
                 case DevKind.Keyboard: return L.T("sample.keyboard");
@@ -748,7 +760,7 @@ namespace Arctery
             var ds = Settings.Peek(d.Key);
             if (!string.IsNullOrEmpty(ds.CustomName)) return ds.CustomName;
             bool twin = snap.Any(x => x.Key != d.Key && x.Kind == d.Kind);
-            if ((d.Kind == DevKind.Other || twin) && !string.IsNullOrEmpty(d.Name)) return d.Name;
+            if (d.Kind == DevKind.Other || twin) return BaseName(d.Name, d.Kind);
             return ShortName(d);
         }
 

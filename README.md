@@ -80,8 +80,9 @@ The exe is not code signed yet, so Windows SmartScreen may warn about it the fir
 then **Run anyway**. Every release lists the SHA-256 of the zip, and the whole source is here, built by GitHub
 Actions.
 
-Click the bar for a quick overview, double-click it for settings. To remove Arctery, run `uninstall.cmd` from the zip,
-or turn off "Start with Windows" and delete the folder.
+Click the bar for a quick overview, double-click it for settings. To remove Arctery, run `uninstall.cmd` from its
+folder, then delete that folder. `uninstall.cmd` stops Arctery and removes it from startup and the Start menu.
+Settings and history stay in `%APPDATA%\Arctery`.
 
 ## FAQ
 

@@ -16,7 +16,8 @@ echo   -------------
 echo.
 
 rem build first: if that fails, the running copy keeps running
-call build.cmd
+rem (full path: with NoDefaultCurrentDirectoryInExePath set, cmd does not look in the current folder)
+call "%~dp0build.cmd"
 if errorlevel 1 (
   echo.
   if not defined QUIET pause

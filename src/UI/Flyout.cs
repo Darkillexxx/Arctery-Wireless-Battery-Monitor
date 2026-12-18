@@ -38,7 +38,18 @@ namespace Arctery
             gear.Click += (s, e) => app.OpenSettings(null);
             header.Controls.Add(gear);
 
-            int y = Theme.P(58);
+            // above the taskbar, next to the battery bar (or the cursor); below it when the taskbar is at the top
+            Point at = anchor.Width > 0 ? new Point(anchor.Left + anchor.Width / 2, anchor.Top) : Cursor.Position;
+            var scr = Screen.FromPoint(at);
+            Rectangle wa = scr.WorkingArea, sb = scr.Bounds;
+
+            // the cards scroll under the header when there are more than the screen holds; 1 px in from the
+            // edges, so the window's border stays visible
+            int top = Theme.P(58);
+            var stack = new StackPanel();
+            stack.Padding = new Padding(pad - 1, 0, pad - 1, pad - 1);
+            stack.Spacing = Theme.P(8);
+            int h = 0;
             var devs = app.ShownDevices(app.LastSnapshot);
             foreach (var d in devs)
             {
@@ -46,26 +57,29 @@ namespace Arctery
                 c.State = d;
                 string key = d.Key;
                 c.Picked += (s, e) => app.OpenSettings(key);
-                c.SetBounds(pad, y, w - 2 * pad, c.Height);
-                Controls.Add(c);
+                stack.Controls.Add(c);
                 list.Add(c);
-                y += c.Height + Theme.P(8);
+                h += c.Height + stack.Spacing;
             }
             if (devs.Count == 0)
             {
                 var empty = new SettingRow("lucide:bluetooth", L.T("side.none"), L.T("fly.none.desc"), null);
                 empty.Surface = Theme.Bg;
-                empty.SetBounds(pad, y, w - 2 * pad, empty.Height);
-                Controls.Add(empty);
-                y += empty.Height + Theme.P(8);
+                empty.Width = w - 2 * pad;   // its height follows the width (a long description wraps)
+                stack.Controls.Add(empty);
+                h += empty.Height + stack.Spacing;
             }
-            ClientSize = new Size(w, y - Theme.P(8) + pad);
+            h = h - stack.Spacing + pad - 1;
+            h = Math.Max(Theme.P(60), Math.Min(h, wa.Height - Theme.P(24) - top - 1));
+            stack.SetBounds(1, top, w - 2, h);
+            Controls.Add(stack);
+            ClientSize = new Size(w, top + h + 1);
 
-            // above the taskbar, next to the battery bar (or the cursor)
-            Point at = anchor.Width > 0 ? new Point(anchor.Left + anchor.Width / 2, anchor.Top) : Cursor.Position;
-            var wa = Screen.FromPoint(at).WorkingArea;
             int x = Math.Max(wa.Left + Theme.P(12), Math.Min(at.X - Width / 2, wa.Right - Width - Theme.P(12)));
-            Location = new Point(x, wa.Bottom - Height - Theme.P(12));
+            // not the cursor's height: the tray icon can be opened from the keyboard with the mouse anywhere
+            bool atTop = anchor.Width > 0 ? anchor.Top < sb.Top + sb.Height / 2 : wa.Top > sb.Top && wa.Bottom >= sb.Bottom;
+            int y = atTop ? wa.Top + Theme.P(12) : Math.Max(wa.Top + Theme.P(12), wa.Bottom - Height - Theme.P(12));
+            Location = new Point(x, y);
 
             // smooth appearance: the window is painted invisible and fades in over ~0.1 s
             Opacity = 0;

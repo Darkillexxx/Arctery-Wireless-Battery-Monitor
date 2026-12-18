@@ -42,7 +42,8 @@ namespace Arctery
             Theme.ApplyWindow(Handle, Theme.Card, true);
         }
 
-        public void ShowAbove(string t, int centerX, int topY)
+        // Above the taskbar, or below it when the taskbar is at the top of the screen.
+        public void ShowAbove(string t, int centerX, int topY, int bottomY)
         {
             if (t != text)
             {
@@ -58,9 +59,11 @@ namespace Arctery
                 Size = new Size(w + Theme.P(26), h + Theme.P(18));
                 Invalidate();
             }
-            var wa = Screen.FromPoint(new Point(centerX, topY)).Bounds;
+            var wa = Screen.FromPoint(new Point(centerX, (topY + bottomY) / 2)).Bounds;
             int x = Math.Max(wa.Left + Theme.P(4), Math.Min(centerX - Width / 2, wa.Right - Width - Theme.P(4)));
-            var loc = new Point(x, topY - Height - Theme.P(8));
+            bool atTop = topY - wa.Top < wa.Bottom - bottomY;
+            int y = atTop ? bottomY + Theme.P(8) : Math.Max(wa.Top, topY - Height - Theme.P(8));
+            var loc = new Point(x, y);
             if (Location != loc) Location = loc;
             if (!Visible) Show();
         }

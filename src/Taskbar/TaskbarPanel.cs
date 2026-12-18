@@ -21,6 +21,7 @@ namespace Arctery
         Native.RECT tbScreen;
         int tbW, tbH;
         int curX, curW;
+        int lastDefRight;   // the notification area's edge the bar was placed against
         List<DeviceState> devices = new List<DeviceState>();
         List<PanelCell> cells = new List<PanelCell>();
         bool visibleNow;
@@ -113,6 +114,9 @@ namespace Arctery
             bool changed = tb != taskbar || Handle == IntPtr.Zero || !Native.IsWindow(Handle) ||
                            !Native.GetWindowRect(tb, out r) || r.Left != tbScreen.Left || r.Top != tbScreen.Top ||
                            r.Right != tbScreen.Right || r.Bottom != tbScreen.Bottom;
+            // the tray area grows or shrinks (a USB stick icon, the input language) while the taskbar stays the same:
+            // follow it, or the bar covers tray icons or leaves a gap until the next battery change
+            if (!changed && !dragging && DefaultRight() != lastDefRight) changed = true;
             if (changed) Redraw(devices);
             else if (!dragging) Native.SetWindowPos(Handle, Native.HWND_TOP, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
         }
@@ -165,7 +169,8 @@ namespace Arctery
             {
                 cells = newCells;
                 int width = bmp.Width;
-                int x = ClampX(DefaultRight() + TrayApp.Settings.PanelOffset - width, width);
+                lastDefRight = DefaultRight();
+                int x = ClampX(lastDefRight + TrayApp.Settings.PanelOffset - width, width);
                 if (x != curX || width != curW || tbH != curH || !visibleNow)
                 {
                     curX = x;
@@ -226,7 +231,10 @@ namespace Arctery
         {
             if (hover < 0 || hover >= cells.Count || dragging) { tip.Hide(); return; }
             var c = cells[hover];
-            tip.ShowAbove(c.Tip, tbScreen.Left + curX + c.X + c.W / 2, tbScreen.Top);
+            // the taskbar's rectangle right now: an auto-hide taskbar may have slid in since the last check
+            Native.RECT r;
+            if (!Native.GetWindowRect(taskbar, out r)) r = tbScreen;
+            tip.ShowAbove(c.Tip, r.Left + curX + c.X + c.W / 2, r.Top, r.Bottom);
         }
 
         protected override void WndProc(ref Message m)
@@ -248,6 +256,8 @@ namespace Arctery
                         tme.hwndTrack = Handle;
                         tracking = Native.TrackMouseEvent(ref tme);
                     }
+                    // the button was released somewhere we did not hear about: no drag without a held button
+                    if (pressed && (m.WParam.ToInt64() & 1) == 0) pressed = false;   // MK_LBUTTON
                     if (pressed)
                     {
                         int dx = Cursor.Position.X - pressScreenX;
@@ -321,9 +331,11 @@ namespace Arctery
                     return;
 
                 case WM_CAPTURECHANGED:
+                    // capture taken away during a press (Alt+Tab, Win+L, a UAC prompt): the press is over,
+                    // otherwise the next mouse move over the bar would start dragging with no button held
+                    pressed = false;
                     if (dragging)
                     {
-                        pressed = false;
                         dragging = false;
                         TrayApp.Settings.PanelOffset = curX + curW - DefaultRight();
                         TrayApp.Settings.Save();

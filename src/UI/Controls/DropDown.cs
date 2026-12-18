@@ -29,6 +29,16 @@ namespace Arctery
 
         public int Selected { get { return sel; } }
 
+        // Narrator reads the chosen value and hears when it changes
+        protected override AccessibleObject CreateAccessibilityInstance() { return new Acc(this); }
+
+        class Acc : ControlAccessibleObject
+        {
+            readonly DropDown d;
+            public Acc(DropDown d) : base(d) { this.d = d; }
+            public override string Value { get { return d.items[d.sel]; } }
+        }
+
         protected override void Activate() { OnClick(EventArgs.Empty); }
 
         // ↑ / ↓ change the value without opening the list
@@ -50,6 +60,7 @@ namespace Arctery
             if (i == sel) return;
             sel = i;
             Invalidate();
+            if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.ValueChange, -1);
             if (Changed != null) Changed(this, EventArgs.Empty);
         }
 
@@ -165,8 +176,32 @@ namespace Arctery
             base.OnMouseClick(e);
             int h = Hit(e.Location);
             if (h < 0) return;
+            Pick(h);
+        }
+
+        void Pick(int h)
+        {
             Close();
             if (Picked != null) Picked(h);
+        }
+
+        // ↑ / ↓ move through the list (past the dividers), Enter or Space picks
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == Keys.Enter || keyData == Keys.Space)
+            {
+                if (hov >= 0) Pick(hov); else Close();
+                return true;
+            }
+            if (keyData == Keys.Up || keyData == Keys.Down)
+            {
+                int step = keyData == Keys.Down ? 1 : -1;
+                int to = (hov >= 0 ? hov : current) + step;
+                while (to >= 0 && to < items.Length && items[to] == null) to += step;
+                if (to >= 0 && to < items.Length && to != hov) { hov = to; Invalidate(); }
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         protected override void OnDeactivate(EventArgs e)

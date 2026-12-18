@@ -19,6 +19,16 @@ namespace Arctery
             Height = Theme.P(36);
             Width = Theme.P(230);
             Cursor = Cursors.Hand;
+            Focusable(AccessibleRole.ComboBox);   // Tab reaches it, Enter or Space opens the list
+        }
+
+        protected override AccessibleObject CreateAccessibilityInstance() { return new Acc(this); }
+
+        class Acc : ControlAccessibleObject
+        {
+            readonly LangButton b;
+            public Acc(LangButton b) : base(b) { this.b = b; }
+            public override string Value { get { return Label(b.Value); } }
         }
 
         public static string Label(string code)
@@ -150,9 +160,34 @@ namespace Arctery
             base.OnMouseClick(e);
             int h = Hit(e.Location);
             if (h < 0) return;
+            Pick(h);
+        }
+
+        void Pick(int h)
+        {
             string code = items[h];
             Close();
             if (code != current && Picked != null) Picked(code);
+        }
+
+        // Arrows move through the two columns ("System language" above them), Enter or Space picks
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == Keys.Enter || keyData == Keys.Space)
+            {
+                if (hov >= 0) Pick(hov); else Close();
+                return true;
+            }
+            if (keyData != Keys.Up && keyData != Keys.Down && keyData != Keys.Left && keyData != Keys.Right)
+                return base.ProcessCmdKey(ref msg, keyData);
+            int i = hov >= 0 ? hov : Math.Max(0, items.IndexOf(current)), to = i;
+            int r = i > 0 ? (i - 1) % Rows : -1;
+            if (keyData == Keys.Up) to = r > 0 ? i - 1 : 0;
+            else if (keyData == Keys.Down) to = i == 0 ? 1 : (r < Rows - 1 && i + 1 < items.Count ? i + 1 : i);
+            else if (keyData == Keys.Left) to = i > Rows ? i - Rows : i;
+            else if (i > 0 && i + Rows < items.Count) to = i + Rows;
+            if (hov < 0 || to != hov) { hov = to; Invalidate(); }
+            return true;
         }
 
         protected override void OnDeactivate(EventArgs e)

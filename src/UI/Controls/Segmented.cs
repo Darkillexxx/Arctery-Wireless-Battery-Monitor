@@ -23,6 +23,18 @@ namespace Arctery
             Focusable(AccessibleRole.PageTabList);
         }
 
+        // Narrator reads the chosen option and hears when it changes
+        protected override AccessibleObject CreateAccessibilityInstance() { return new Acc(this); }
+
+        class Acc : ControlAccessibleObject
+        {
+            readonly Segmented s;
+            public Acc(Segmented s) : base(s) { this.s = s; }
+            public override string Value { get { return s.sel >= 0 && s.sel < s.items.Length ? s.items[s.sel] : null; } }
+        }
+
+        void Announce() { if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.ValueChange, -1); }
+
         // ← / → pick the neighbouring option
         protected override bool IsInputKey(Keys k) { return k == Keys.Left || k == Keys.Right || base.IsInputKey(k); }
         protected override void Activate() { }
@@ -33,6 +45,7 @@ namespace Arctery
             {
                 sel = to;
                 Invalidate();
+                Announce();
                 if (Changed != null) Changed(this, EventArgs.Empty);
                 e.Handled = true;
             }
@@ -42,7 +55,7 @@ namespace Arctery
         public int Selected
         {
             get { return sel; }
-            set { if (sel != value) { sel = value; Invalidate(); } }
+            set { if (sel != value) { sel = value; Invalidate(); Announce(); } }
         }
 
         Color? DotAt(int i) { return Dot != null ? Dot(i) : null; }
@@ -90,6 +103,7 @@ namespace Arctery
             {
                 sel = h;
                 Invalidate();
+                Announce();
                 if (Changed != null) Changed(this, EventArgs.Empty);
             }
             else if (h >= 0 && Reclicked != null) Reclicked(this, EventArgs.Empty);

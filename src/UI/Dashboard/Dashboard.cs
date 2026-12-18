@@ -413,6 +413,7 @@ namespace Arctery
             iconSrc.Changed += (s, e) => IconSourceChanged(true);
 
             grid = new IconGrid();
+            grid.AccessibleName = L.T("tab.icons");   // not in a row, so no row title to read
             grid.Changed += (s, e) =>
             {
                 if (selKey == null || string.IsNullOrEmpty(grid.Selected)) return;
@@ -437,6 +438,7 @@ namespace Arctery
             drop.Picked = PickImage;
 
             colorSw = new Swatches(Swatches.IconColors, false);
+            colorSw.AccessibleName = L.T("dev.color");
             colorLabel = new SectionLabel(L.T("dev.color"));
             colorSw.Changed += (s, e) =>
             {

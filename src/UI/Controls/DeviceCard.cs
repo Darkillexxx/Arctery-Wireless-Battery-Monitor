@@ -13,15 +13,54 @@ namespace Arctery
         public string Key;
         public DeviceState State;
         public bool Selected;
-        public bool Interactive = true;
         public bool Compact;
         public event EventHandler Picked;
+        bool interactive = true;
 
         public DeviceCard(string key, bool compact)
         {
             Key = key;
             Compact = compact;
             Height = Theme.P(compact ? 70 : 96);
+            Focusable(AccessibleRole.ListItem);   // Tab reaches it, Enter or Space picks it like a click
+        }
+
+        // The card at the top of the editor only shows the device: no click, no tab stop.
+        public bool Interactive
+        {
+            get { return interactive; }
+            set
+            {
+                interactive = value;
+                SetStyle(ControlStyles.Selectable, value);
+                TabStop = value;
+            }
+        }
+
+        // Narrator reads the device's name, its level or state, and whether it is the chosen one
+        protected override AccessibleObject CreateAccessibilityInstance() { return new Acc(this); }
+
+        class Acc : ControlAccessibleObject
+        {
+            readonly DeviceCard c;
+            public Acc(DeviceCard c) : base(c) { this.c = c; }
+            public override string Name { get { return c.Key == null ? base.Name : c.DisplayName(TrayApp.Settings.For(c.Key)); } }
+            public override string Value
+            {
+                get
+                {
+                    var d = c.State;
+                    if (d == null || !d.Connected) return L.T("st.notconnected");
+                    return d.Percent < 0 ? L.T("st.nodata") : d.Percent + "%";
+                }
+            }
+            public override AccessibleStates State { get { return base.State | (c.Selected ? AccessibleStates.Selected : AccessibleStates.None); } }
+        }
+
+        string DisplayName(DeviceSettings ds)
+        {
+            var d = State;
+            return !string.IsNullOrEmpty(ds.CustomName) ? ds.CustomName : (d != null ? d.Name : (ds.LastName ?? Key));
         }
 
         protected override void OnClick(EventArgs e)
@@ -75,7 +114,7 @@ namespace Arctery
                             new RectangleF(pad + (cd - isz) / 2f, cy + (cd - isz) / 2f, isz, isz), ic);
 
             // text
-            string name = !string.IsNullOrEmpty(ds.CustomName) ? ds.CustomName : (d != null ? d.Name : (ds.LastName ?? Key));
+            string name = DisplayName(ds);
             string sub;
             if (!connected) sub = L.T("st.notconnected");
             else if (pct < 0) sub = L.T("st.nodata");

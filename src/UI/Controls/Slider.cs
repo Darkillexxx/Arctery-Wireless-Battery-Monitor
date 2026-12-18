@@ -24,6 +24,17 @@ namespace Arctery
             Size = new Size(Theme.P(220), Theme.P(24));
             Cursor = Cursors.Hand;
             Focusable(AccessibleRole.Slider);
+            Changed += (s, e) => { if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.ValueChange, -1); };
+        }
+
+        // Narrator reads the value, for example "90%"
+        protected override AccessibleObject CreateAccessibilityInstance() { return new Acc(this); }
+
+        class Acc : ControlAccessibleObject
+        {
+            readonly Slider s;
+            public Acc(Slider s) : base(s) { this.s = s; }
+            public override string Value { get { return s.val + "%"; } }
         }
 
         // ← / → (and ↓ / ↑) move one step, Home / End to the ends

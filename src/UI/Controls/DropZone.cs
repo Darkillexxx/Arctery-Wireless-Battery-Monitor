@@ -20,6 +20,8 @@ namespace Arctery
             AllowDrop = true;
             Height = Theme.P(104);
             Cursor = Cursors.Hand;
+            Focusable(AccessibleRole.PushButton);   // Enter or Space opens the file dialog like a click
+            AccessibleName = L.T("drop.title");
         }
 
         static bool IsImage(string f)

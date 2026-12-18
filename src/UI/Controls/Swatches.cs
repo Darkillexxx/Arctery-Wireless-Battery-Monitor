@@ -27,6 +27,48 @@ namespace Arctery
             Cursor = Cursors.Hand;
             Height = Theme.P(34);
             Width = (vals.Length + 1) * (Theme.P(26) + Theme.P(10));
+            Focusable(AccessibleRole.List);
+        }
+
+        // Keyboard: ← / → pick the neighbouring color, Enter or Space opens the custom color picker (the + circle).
+        protected override bool IsInputKey(Keys k) { return k == Keys.Left || k == Keys.Right || base.IsInputKey(k); }
+        protected override void Activate() { PickCustom(); }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (Enabled && (e.KeyCode == Keys.Left || e.KeyCode == Keys.Right))
+            {
+                int i = Array.IndexOf(vals, sel);
+                if (i < 0) i = vals.Length;   // a custom color sits on the + circle, after the presets
+                int to = i + (e.KeyCode == Keys.Right ? 1 : -1);
+                if (to >= 0 && to < vals.Length) Pick(vals[to]);
+                e.Handled = true;
+            }
+            base.OnKeyDown(e);
+        }
+
+        void Pick(string v)
+        {
+            sel = v;
+            Invalidate();
+            if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.ValueChange, -1);
+            if (Changed != null) Changed(this, EventArgs.Empty);
+        }
+
+        void PickCustom()
+        {
+            Color cur;
+            if (!TrayApp.TryParseHex(sel, out cur)) cur = Theme.Accent;
+            string picked = ColorPicker.Pick(FindForm(), cur);
+            if (picked != null) Pick(picked);
+        }
+
+        protected override AccessibleObject CreateAccessibilityInstance() { return new Acc(this); }
+
+        class Acc : ControlAccessibleObject
+        {
+            readonly Swatches s;
+            public Acc(Swatches s) : base(s) { this.s = s; }
+            public override string Value { get { return Describe(s.sel, s.autoIsAccent); } }
         }
 
         public string Selected
@@ -96,17 +138,8 @@ namespace Arctery
         {
             int h = Hit(e.Location);
             if (h < 0) return;
-            if (h < vals.Length) sel = vals[h];
-            else
-            {
-                Color cur;
-                if (!TrayApp.TryParseHex(sel, out cur)) cur = Theme.Accent;
-                string picked = ColorPicker.Pick(FindForm(), cur);
-                if (picked == null) return;
-                sel = picked;
-            }
-            Invalidate();
-            if (Changed != null) Changed(this, EventArgs.Empty);
+            if (h < vals.Length) Pick(vals[h]);
+            else PickCustom();
             base.OnMouseClick(e);
         }
 

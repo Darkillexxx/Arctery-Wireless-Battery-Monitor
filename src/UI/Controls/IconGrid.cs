@@ -23,6 +23,64 @@ namespace Arctery
             Cursor = Cursors.Hand;
             Height = Theme.P(60);
             RepaintOnHover = false;
+            Focusable(AccessibleRole.List);
+        }
+
+        // Keyboard: the arrows move the selection to the neighbouring tile, across the group headings too.
+        protected override bool IsInputKey(Keys k)
+        {
+            return k == Keys.Left || k == Keys.Right || k == Keys.Up || k == Keys.Down || base.IsInputKey(k);
+        }
+        protected override void Activate() { }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            var k = e.KeyCode;
+            if (Enabled && ids.Count > 0 && (k == Keys.Left || k == Keys.Right || k == Keys.Up || k == Keys.Down))
+            {
+                int i = ids.IndexOf(sel), to;
+                if (i < 0) to = 0;
+                else if (k == Keys.Left) to = Math.Max(0, i - 1);
+                else if (k == Keys.Right) to = Math.Min(ids.Count - 1, i + 1);
+                else to = Nearest(i, k == Keys.Down ? 1 : -1);
+                if (to != i)
+                {
+                    sel = ids[to];
+                    Invalidate();
+                    Reveal(rects[to]);
+                    if (Changed != null) Changed(this, EventArgs.Empty);
+                }
+                e.Handled = true;
+            }
+            base.OnKeyDown(e);
+        }
+
+        // the tile in the next row up or down that is closest in x
+        int Nearest(int from, int dir)
+        {
+            var c = rects[from];
+            int best = from;
+            long bestScore = long.MaxValue;
+            for (int i = 0; i < rects.Count; i++)
+            {
+                int dy = (rects[i].Y - c.Y) * dir;
+                if (dy <= 0) continue;
+                long score = (long)dy * 100000 + Math.Abs(rects[i].X - c.X);
+                if (score < bestScore) { bestScore = score; best = i; }
+            }
+            return best;
+        }
+
+        // the gallery is taller than the page: scroll the page so the chosen tile stays in view
+        void Reveal(Rectangle r)
+        {
+            Control p = Parent;
+            while (p != null && !(p is ScrollableControl && ((ScrollableControl)p).AutoScroll)) p = p.Parent;
+            var sc = p as ScrollableControl;
+            if (sc == null) return;
+            int top = sc.PointToClient(PointToScreen(r.Location)).Y, pad = Theme.P(12);
+            int y = -sc.AutoScrollPosition.Y;
+            if (top < pad) sc.AutoScrollPosition = new Point(0, y + top - pad);
+            else if (top + r.Height > sc.ClientSize.Height - pad) sc.AutoScrollPosition = new Point(0, y + top + r.Height - sc.ClientSize.Height + pad);
         }
 
         int Tile { get { return Theme.P(52); } }

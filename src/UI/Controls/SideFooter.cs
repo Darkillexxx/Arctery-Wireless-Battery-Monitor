@@ -37,6 +37,7 @@ namespace Arctery
             Cursor = Cursors.Hand;
             spin.Interval = 15;
             spin.Tick += (s, e) => Step();
+            Announce();   // a name for Narrator before the updater reports anything
         }
 
         static bool Busy { get { return Updater.Checking || Updater.Installing; } }

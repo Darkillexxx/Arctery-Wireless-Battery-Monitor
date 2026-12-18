@@ -38,6 +38,7 @@ namespace Arctery
                 if (Visible && IsHandleCreated) Anim.Start(this);
                 else pos = on ? 1 : 0;      // set while loading a page: no animation
                 Invalidate();
+                Announce();
             }
         }
 
@@ -46,8 +47,12 @@ namespace Arctery
             on = !on;
             Anim.Start(this);
             Invalidate();
+            Announce();
             if (Changed != null) Changed(this, EventArgs.Empty);
         }
+
+        // Narrator hears the switch go on or off
+        void Announce() { if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.StateChange, -1); }
 
         protected override void OnClick(EventArgs e)
         {

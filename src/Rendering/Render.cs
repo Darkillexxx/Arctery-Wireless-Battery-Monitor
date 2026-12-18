@@ -215,8 +215,10 @@ namespace Arctery
                 var img = LoadImage(customImage);
                 if (img != null)
                 {
-                    float side = Math.Min(box.Width, box.Height);
-                    g.DrawImage(img, box.X + (box.Width - side) / 2, box.Y + (box.Height - side) / 2, side, side);
+                    // fit inside the box keeping the picture's proportions: a wide logo is not squashed into a square
+                    float k = Math.Min(box.Width / img.Width, box.Height / img.Height);
+                    float w = img.Width * k, h = img.Height * k;
+                    g.DrawImage(img, box.X + (box.Width - w) / 2, box.Y + (box.Height - h) / 2, w, h);
                     return;
                 }
                 icon = "lucide:bluetooth";

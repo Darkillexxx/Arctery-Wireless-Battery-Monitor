@@ -19,6 +19,7 @@ namespace Arctery
         readonly DateTime born = DateTime.Now;
         DateTime hideAt;
         bool closing, hover;
+        readonly int titleW, titleExtra;   // the title's width beside the small "Arctery", and the height of its second line
         float baseY, targetY, curY;
         const int FadeMs = 180, OutMs = 240;
         readonly int LifeMs = (TrayApp.Settings != null ? TrayApp.Settings.ToastSeconds : 7) * 1000;
@@ -97,7 +98,13 @@ namespace Arctery
             int textW = w - TextLeft - Theme.P(18);
             int th = TextRenderer.MeasureText(text ?? "", Theme.UiFont(9.5f, false), new Size(textW, int.MaxValue),
                                               TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.TextBoxControl).Height;
-            int h = Math.Max(Theme.P(76), Theme.P(16) + Theme.P(22) + Theme.P(4) + Math.Min(th, Theme.P(60)) + Theme.P(16));
+            // The title gives way only to the small "Arctery" label, and a title that still does not fit (the
+            // version in "Arctery 4.3.10 is available" in some languages) takes a second line, not an ellipsis.
+            titleW = textW - TextRenderer.MeasureText("Arctery", Theme.UiFont(8f, false), Size.Empty, TitleFlags).Width - Theme.P(10);
+            int line = TextRenderer.MeasureText("Ag", TitleFont, Size.Empty, TitleFlags).Height;
+            int tw = TextRenderer.MeasureText(title ?? "", TitleFont, new Size(titleW, int.MaxValue), TitleFlags | TextFormatFlags.WordBreak).Height;
+            titleExtra = tw > line ? line : 0;
+            int h = Math.Max(Theme.P(76), Theme.P(16) + Theme.P(22) + titleExtra + Theme.P(4) + Math.Min(th, Theme.P(60)) + Theme.P(16));
             Size = new Size(w, h);
             hideAt = born.AddMilliseconds(LifeMs);
 
@@ -108,6 +115,8 @@ namespace Arctery
         }
 
         int TextLeft { get { return Theme.P(68); } }
+        static Font TitleFont { get { return Theme.UiFont(10.5f, true); } }
+        const TextFormatFlags TitleFlags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl;
 
         protected override bool ShowWithoutActivation { get { return true; } }
 
@@ -218,8 +227,10 @@ namespace Arctery
             int w = Width - x - Theme.P(18);
             Theme.DrawText(g, "Arctery", Theme.UiFont(8f, false), Theme.Text3, new Rectangle(x, top - Theme.P(2), w, Theme.P(16)),
                            TextFormatFlags.Right | TextFormatFlags.EndEllipsis);
-            Theme.DrawText(g, title, Theme.UiFont(10.5f, true), Theme.Text, new Rectangle(x, top, w - Theme.P(80), Theme.P(22)), TextFormatFlags.EndEllipsis);
-            Theme.DrawText(g, text ?? "", Theme.UiFont(9.5f, false), Theme.Text2, new Rectangle(x, top + Theme.P(26), w, Height - top - Theme.P(26) - Theme.P(10)),
+            Theme.DrawText(g, title, TitleFont, Theme.Text, new Rectangle(x, top, titleW, Theme.P(22) + titleExtra),
+                           TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.EndEllipsis);
+            int by = top + Theme.P(26) + titleExtra;
+            Theme.DrawText(g, text ?? "", Theme.UiFont(9.5f, false), Theme.Text2, new Rectangle(x, by, w, Height - by - Theme.P(10)),
                            TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.EndEllipsis);
 
             // remaining-time strip

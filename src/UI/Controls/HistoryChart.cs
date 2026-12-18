@@ -260,7 +260,9 @@ namespace Arctery
 
         static string Clock(DateTime t, CultureInfo ci)
         {
-            return ci.DateTimeFormat.ShortTimePattern.Contains("t") ? t.ToString("h:mm tt", ci) : t.ToString("HH:mm", ci);
+            // 12-hour cultures keep their own order ("tt h:mm" in Korean), only without a leading zero
+            string p = ci.DateTimeFormat.ShortTimePattern;
+            return p.Contains("t") ? t.ToString(p.Replace("hh", "h"), ci) : t.ToString("HH:mm", ci);
         }
 
         void Grid(Graphics g, RectangleF p)

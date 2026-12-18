@@ -193,6 +193,9 @@ namespace Arctery
         {
             Ico ico;
             if (cache.TryGetValue(id, out ico)) return ico;
+            // an id this build does not have (settings from a newer version): do not unpack the whole file again
+            // on every draw, the charging animation draws 12 times a second
+            if (missing.Contains(id)) return null;
             if (data == null) data = Load();
             string d;
             if (data.TryGetValue(id, out d) && d.Length > 2)
@@ -201,6 +204,7 @@ namespace Arctery
                 ico.Path.FillMode = d[0] == 'E' ? FillMode.Alternate : FillMode.Winding;
                 cache[id] = ico;
             }
+            else if (data.Count > 0) missing.Add(id);   // not when the resource could not be read
             if (holders == 0) data = null;    // nobody browses the gallery — do not keep the text in memory
             return ico;
         }

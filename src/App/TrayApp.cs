@@ -307,7 +307,8 @@ namespace Arctery
             {
                 if (id == "custom") { if (!string.IsNullOrEmpty(ds.CustomImage)) return "custom"; }
                 else if (id == "text") { if (!string.IsNullOrEmpty((ds.CustomText ?? "").Trim())) return "text"; }
-                else return id;
+                // an icon this build does not have (a backup from a newer version): the default for the kind
+                else if (!IconLib.IsVector(id) || IconLib.Exists(id)) return id;
             }
             else
             {

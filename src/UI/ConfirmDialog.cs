@@ -119,8 +119,10 @@ namespace Arctery
                 int s = Theme.P(20);
                 IconLib.Draw(g, iconId, new RectangleF(iconRect.X + (iconRect.Width - s) / 2f, iconRect.Y + (iconRect.Height - s) / 2f, s, s), red);
             }
-            Theme.DrawText(g, title, TitleFont, Theme.Text, titleRect, Wrap);
-            if (body != null) Theme.DrawText(g, body, BodyFont, Theme.Text2, bodyRect, Wrap);
+            // right-to-left reading order alone does not align the lines: they would start at the far left edge
+            var flags = L.IsRtl ? Wrap | TextFormatFlags.Right : Wrap;
+            Theme.DrawText(g, title, TitleFont, Theme.Text, titleRect, flags);
+            if (body != null) Theme.DrawText(g, body, BodyFont, Theme.Text2, bodyRect, flags);
         }
     }
 }

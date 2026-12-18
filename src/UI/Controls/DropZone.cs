@@ -98,12 +98,22 @@ namespace Arctery
                     if (!string.IsNullOrEmpty(ImagePath) && File.Exists(ImagePath))
                     {
                         if (ImagePath.EndsWith(".ico", StringComparison.OrdinalIgnoreCase)) using (var ic = new Icon(ImagePath, 64, 64)) thumb = ic.ToBitmap();
-                        else using (var img = Image.FromFile(ImagePath)) thumb = new Bitmap(img, 64, 64);
+                        else using (var img = Image.FromFile(ImagePath))
+                        {
+                            float k = 64f / Math.Max(img.Width, img.Height);
+                            thumb = new Bitmap(img, Math.Max(1, (int)Math.Round(img.Width * k)), Math.Max(1, (int)Math.Round(img.Height * k)));
+                        }
                     }
                 }
                 catch { }
             }
-            if (thumb != null) g.DrawImage(thumb, ix, iy, isz, isz);
+            if (thumb != null)
+            {
+                // keep the picture's proportions inside the square
+                float k = isz / (float)Math.Max(thumb.Width, thumb.Height);
+                float tw = thumb.Width * k, th = thumb.Height * k;
+                g.DrawImage(thumb, ix + (isz - tw) / 2, iy + (isz - th) / 2, tw, th);
+            }
             else IconLib.Draw(g, "lucide:image", new RectangleF(ix + Theme.P(8), iy + Theme.P(8), isz - Theme.P(16), isz - Theme.P(16)), dragOver ? acc : Theme.Text2);
             int tx = ix + isz + Theme.P(18);
             Theme.DrawText(g, dragOver ? L.T("drop.release") : (thumb != null ? L.T("drop.again") : L.T("drop.title")),

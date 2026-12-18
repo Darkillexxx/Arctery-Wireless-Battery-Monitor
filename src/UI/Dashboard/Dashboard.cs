@@ -287,7 +287,9 @@ namespace Arctery
                 {
                     t.Stop();
                     t.Dispose();
-                    if (!IsDisposed) SetWindowLong(Handle, GWL_EXSTYLE, GetWindowLong(Handle, GWL_EXSTYLE) & ~WS_EX_COMPOSITED);
+                    // the style the window had before, which is composited too (see CreateParams); a window closed
+                    // in the meantime must not get a new handle
+                    if (!IsDisposed && IsHandleCreated) SetWindowLong(Handle, GWL_EXSTYLE, ex);
                 };
                 t.Start();
             }

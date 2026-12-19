@@ -22,6 +22,7 @@ namespace Arctery
         int tbW, tbH;
         int curX, curW;
         int lastDefRight;   // the notification area's edge the bar was placed against
+        int lastTbW;        // and the taskbar width then (a new width means a new screen, not a tray change)
         List<DeviceState> devices = new List<DeviceState>();
         List<PanelCell> cells = new List<PanelCell>();
         bool visibleNow;
@@ -169,8 +170,19 @@ namespace Arctery
             {
                 cells = newCells;
                 int width = bmp.Width;
-                lastDefRight = DefaultRight();
-                int x = ClampX(lastDefRight + TrayApp.Settings.PanelOffset - width, width);
+                // Tray icons come and go (a click on a tray icon can add one for a few seconds). A bar docked at the
+                // tray follows its edge, so it neither covers icons nor leaves a gap. A bar the owner dragged away
+                // stays where it was put: its offset from the tray edge is adjusted by the same amount.
+                int def = DefaultRight();
+                int offset = TrayApp.Settings.PanelOffset;
+                if (lastDefRight != 0 && def != lastDefRight && tbW == lastTbW && offset < -(int)(48 * Scale))
+                {
+                    offset += lastDefRight - def;
+                    TrayApp.Settings.PanelOffset = offset;
+                }
+                lastDefRight = def;
+                lastTbW = tbW;
+                int x = ClampX(def + offset - width, width);
                 if (x != curX || width != curW || tbH != curH || !visibleNow)
                 {
                     curX = x;

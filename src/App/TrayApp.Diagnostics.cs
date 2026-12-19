@@ -213,6 +213,27 @@ namespace Arctery
                     var page = d.CurrentPage;
                     if (page == null) { check(false, "page was not created"); continue; }
 
+                    // Focus coming back to a control (a drop-down list or a dialog closes) must not move the list:
+                    // never sideways, and not at all when the control is already in view.
+                    int moved = 0;
+                    string firstMove = null;
+                    foreach (var st in Walk(page).OfType<StackPanel>().Where(x => x.AutoScroll && x.Visible).ToList())
+                        foreach (var fc in Walk(st).Where(x => x.Visible && x.CanSelect && x.TabStop).ToList())
+                        {
+                            var before = st.AutoScrollPosition;
+                            var r = st.RectangleToClient(fc.RectangleToScreen(fc.ClientRectangle));
+                            bool inView = r.Top >= 0 && r.Bottom <= st.ClientSize.Height;
+                            st.ScrollControlIntoView(fc);
+                            var after = st.AutoScrollPosition;
+                            if (after.X != 0 || (inView && after != before))
+                            {
+                                moved++;
+                                if (firstMove == null) firstMove = fc.GetType().Name + " " + RowTitle(fc) + ": " + before + " → " + after;
+                            }
+                            st.AutoScrollPosition = new Point(0, -before.Y);
+                        }
+                    check(moved == 0, "focus does not move the list" + (moved > 0 ? " (" + moved + " controls, first " + firstMove + ")" : ""));
+
                     // device cards — selection
                     foreach (var card in Walk(page).OfType<DeviceCard>().Where(x => x.Interactive && x.Visible).ToList())
                     {

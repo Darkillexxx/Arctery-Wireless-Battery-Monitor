@@ -88,7 +88,7 @@ namespace Arctery
             fade.Tick += (s, e) =>
             {
                 // for the first ~0.2 s the window stays invisible: if it was a double click it closes without flashing
-                if ((DateTime.Now - shownAt).TotalMilliseconds < FadeDelay) return;
+                if ((DateTime.Now - shownAt).TotalMilliseconds < FadeDelay || TrayApp.Shooting) return;
                 double o = Opacity + 0.25;
                 if (o >= 1) { o = 1; fade.Stop(); }
                 Opacity = o;
@@ -104,6 +104,8 @@ namespace Arctery
                     Close();
             };
         }
+
+        protected override bool ShowWithoutActivation { get { return TrayApp.Shooting; } }
 
         protected override void OnShown(EventArgs e)
         {

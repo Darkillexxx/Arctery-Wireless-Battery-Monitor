@@ -29,7 +29,8 @@ namespace Arctery
         DeviceCard headCard;
         HistoryChart chart;
         DarkTextBox nameBox, textBox;
-        Segmented iconSrc, trayStyle;
+        Segmented iconSrc;
+        DropDown trayStyle;   // a list, not four segments: the editor column is narrow and the row text was cut off
         SettingRow trayStyleRow;
         IconGrid grid;
         DropZone drop;
@@ -127,13 +128,15 @@ namespace Arctery
             Opacity = 0;
         }
 
-        public bool StayInvisible; // for the self-test: the window is on screen but almost transparent
+        public bool StayInvisible; // snapshots and the self-test: the window stays fully transparent
+
+        protected override bool ShowWithoutActivation { get { return TrayApp.Shooting; } }
 
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
             Refresh();
-            Opacity = StayInvisible ? 0.02 : 1;
+            Opacity = StayInvisible ? 0 : 1;
         }
 
         bool iconsHeld;
@@ -297,6 +300,8 @@ namespace Arctery
 
         // for UI snapshots: open an icon tab
         public Control IconGallery { get { return grid; } }
+        public StackPanel EditorStack { get { return editStack; } }   // for snapshots of the display rows
+        public Control TrayStyleRow { get { return trayStyleRow; } }
         public Segmented IconSource { get { return iconSrc; } }
 
         public void ShowIconTab(int tab)
@@ -457,7 +462,7 @@ namespace Arctery
                 Save();
             };
 
-            trayStyle = new Segmented(L.T("style.default"), L.T("style.combo"), L.T("style.number"), L.T("style.ring"));
+            trayStyle = new DropDown(new[] { L.T("style.default"), L.T("style.combo"), L.T("style.number"), L.T("style.ring") }, 0);
             trayStyle.Changed += (s, e) =>
             {
                 if (selKey == null) return;

@@ -36,8 +36,10 @@ namespace Arctery
             string req = Path.Combine(Log.Dir, "snapshot.request");
             if (!File.Exists(req)) return;
             try { File.Delete(req); } catch { }
+            Shooting = true;
             try { MakeSnapshots(); }
             catch (Exception ex) { Log.Write("Snapshot: " + ex); }
+            finally { CloseShotWindows(); Shooting = false; }
         }
 
         // Razer diagnostics: razer.request → razer-diag.txt (which events Synapse writes to its logs, and when).
@@ -100,21 +102,51 @@ namespace Arctery
             return null;
         }
 
+        // The element a real click at this point would reach, found inside our own window. The test window is off
+        // screen (the owner must never see it), so Windows' WindowFromPoint cannot be asked.
+        static Control HitTest(Control c, Point scr)
+        {
+            Control cur = c.FindForm();
+            if (cur == null) return c;
+            while (true)
+            {
+                var pt = cur.PointToClient(scr);
+                Control next = null;
+                if (cur.ClientRectangle.Contains(pt))
+                    foreach (Control ch in cur.Controls)      // index 0 is on top
+                        if (ch.Visible && ch.Bounds.Contains(pt)) { next = ch; break; }
+                if (next == null) return cur;
+                cur = next;
+            }
+        }
+
+        static readonly System.Reflection.MethodInfo onClick = typeof(Control).GetMethod("OnClick",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        static readonly System.Reflection.MethodInfo onMouseClick = typeof(Control).GetMethod("OnMouseClick",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
         static void ClickAt(Control c, int x, int y)
         {
             EnsureVisible(c, y);
             var scr = c.PointToScreen(new Point(x, y));
-            IntPtr hit = WindowFromPoint(scr);
+            var hit = HitTest(c, scr);
             string sp = "";
             for (var p = c.Parent; p != null; p = p.Parent)
             {
                 var stack = p as StackPanel;
                 if (stack != null) { sp = " list: scroll " + stack.AutoScrollPosition.Y + ", visible height " + stack.ClientSize.Height + ", element at y=" + stack.PointToClient(scr).Y; break; }
             }
-            lastClickInfo = "point " + scr.X + "," + scr.Y + " → under the mouse " + Describe(hit) + (hit == c.Handle ? " (correct)" : " (WRONG element)") + sp;
+            lastClickInfo = "point " + x + "," + y + " → under the mouse " + Describe(hit.Handle) + (hit == c ? " (correct)" : " (WRONG element)") + sp;
             IntPtr lp = new IntPtr((y << 16) | (x & 0xFFFF));
             SendMessage(c.Handle, 0x201, new IntPtr(1), lp); // WM_LBUTTONDOWN
             SendMessage(c.Handle, 0x202, IntPtr.Zero, lp);   // WM_LBUTTONUP
+            // WinForms raises Click only when the window is under the real mouse; off screen it never is,
+            // so the click is raised here, and only when nothing else covers the point
+            if (hit == c && WindowFromPoint(scr) != c.Handle)
+            {
+                onClick.Invoke(c, new object[] { EventArgs.Empty });
+                onMouseClick.Invoke(c, new object[] { new MouseEventArgs(MouseButtons.Left, 1, x, y, 0) });
+            }
             Application.DoEvents();
         }
 
@@ -166,19 +198,12 @@ namespace Arctery
             TestMode = true;
             try
             {
+                Shooting = true;
                 d = new Dashboard(this);
-                // the window must really be on screen (Windows only accepts clicks on a visible spot),
-                // but almost transparent and topmost — so the user barely notices it
-                var wa = Screen.PrimaryScreen.WorkingArea;
-                d.StartPosition = FormStartPosition.Manual;
-                d.ShowInTaskbar = false;
-                d.StayInvisible = true;
-                d.TopMost = true;
-                d.Location = wa.Location;
-                d.Size = new Size(Math.Min(d.Width, wa.Width), Math.Min(d.Height, wa.Height));
+                // clicks are sent as window messages, so the window does not have to be on screen
+                Offscreen(d);
                 d.Show();
                 Application.DoEvents();
-                d.Opacity = 0.02;
                 foreach (var pageId in new[] { "devices", "panel", "notify", "general", "about" })
                 {
                     d.ShowPageFor(pageId);
@@ -299,6 +324,7 @@ namespace Arctery
             {
                 TestMode = false;
                 try { if (d != null) d.Dispose(); } catch { }
+                Shooting = false;
                 // restore the settings exactly as they were
                 try
                 {
@@ -312,6 +338,31 @@ namespace Arctery
             try { File.WriteAllLines(Path.Combine(Log.Dir, "selftest.txt"), lines.ToArray(), Encoding.UTF8); } catch { }
             Log.Write("Selftest: ok=" + ok + " bad=" + bad);
             Sync();
+        }
+
+        // Snapshot and self-test windows are never seen: off screen, fully transparent, owned (so not in the taskbar
+        // or Alt+Tab) and shown without taking the focus from whatever the owner is doing.
+        public static bool Shooting;
+
+        static readonly List<Form> shotWindows = new List<Form>();
+
+        // whatever went wrong halfway, no test window is left behind
+        static void CloseShotWindows()
+        {
+            foreach (var f in shotWindows)
+                try { if (!f.IsDisposed) { f.Close(); f.Dispose(); } } catch { }
+            shotWindows.Clear();
+        }
+
+        static void Offscreen(Form f)
+        {
+            shotWindows.Add(f);
+            f.StartPosition = FormStartPosition.Manual;
+            f.ShowInTaskbar = false;
+            f.Location = new Point(-32000, -32000);
+            var d = f as Dashboard;
+            if (d != null) d.StayInvisible = true;
+            f.Opacity = 0;
         }
 
         static void SaveShot(Control c, string file)
@@ -328,9 +379,7 @@ namespace Arctery
             string dir = Path.Combine(Log.Dir, "shots");
             Directory.CreateDirectory(dir);
             var d = new Dashboard(this);
-            d.StartPosition = FormStartPosition.Manual;
-            d.ShowInTaskbar = false;
-            d.Location = new Point(-32000, -32000);
+            Offscreen(d);
             d.Show();
             Application.DoEvents();
             foreach (var page in new[] { "devices", "panel", "notify", "general", "about" })
@@ -363,7 +412,7 @@ namespace Arctery
             }
             d.Close();
             var f = new Flyout(this, Rectangle.Empty);
-            f.Location = new Point(-32000, -32000);
+            Offscreen(f);
             f.Show();
             Application.DoEvents();
             SaveShot(f, Path.Combine(dir, "flyout.png"));
@@ -431,8 +480,7 @@ namespace Arctery
             f.Close();
             using (var cp = ColorPicker.ForShot(Color.FromArgb(0x4C, 0x8D, 0xFF)))
             {
-                cp.StartPosition = FormStartPosition.Manual;
-                cp.Location = new Point(-32000, -32000);
+                Offscreen(cp);
                 cp.Show();
                 Application.DoEvents();
                 SaveShot(cp, Path.Combine(dir, "colorpicker.png"));
@@ -446,8 +494,7 @@ namespace Arctery
                     if (code != "") L.Apply(code);
                     using (var cf = ConfirmDialog.ForShot(L.F("dev.forget.ask", "PRO X TKL Wireless Keyboard"), L.T("dev.forget.warn"), L.T("btn.forget"), "lucide:trash-2"))
                     {
-                        cf.StartPosition = FormStartPosition.Manual;
-                        cf.Location = new Point(-32000, -32000);
+                        Offscreen(cf);
                         cf.Show();
                         Application.DoEvents();
                         SaveShot(cf, Path.Combine(dir, code == "" ? "confirm.png" : "confirm-" + code + ".png"));
@@ -457,8 +504,7 @@ namespace Arctery
                     bi.Created = DateTime.Now.AddDays(-3).ToString("s", System.Globalization.CultureInfo.InvariantCulture);
                     using (var cf = ConfirmDialog.ForShot(L.T("bak.ask"), L.F("bak.warn", Backup.When(bi)), L.T("btn.restore"), "lucide:upload"))
                     {
-                        cf.StartPosition = FormStartPosition.Manual;
-                        cf.Location = new Point(-32000, -32000);
+                        Offscreen(cf);
                         cf.Show();
                         Application.DoEvents();
                         SaveShot(cf, Path.Combine(dir, code == "" ? "restore.png" : "restore-" + code + ".png"));
@@ -470,7 +516,7 @@ namespace Arctery
             finally { L.Apply(Settings.Language); }
             using (var lp = new LangPopup(Settings.Language))
             {
-                lp.Location = new Point(-32000, -32000);
+                Offscreen(lp);
                 lp.Show();
                 Application.DoEvents();
                 SaveShot(lp, Path.Combine(dir, "languages.png"));
@@ -480,30 +526,37 @@ namespace Arctery
             // (the user's language comes back even if a shot fails)
             try
             {
-                foreach (var code in new[] { "en", "de", "ar", "zh", "ko" })
+                foreach (var code in new[] { "en", "de", "ar", "zh", "ko", "ru", "ro", "hu" })
                 {
                     L.Apply(code);
                     using (var dl = new Dashboard(this))
                     {
-                        dl.StartPosition = FormStartPosition.Manual;
-                        dl.ShowInTaskbar = false;
-                        dl.Location = new Point(-32000, -32000);
+                        Offscreen(dl);
                         dl.Show();
                         Application.DoEvents();
-                        foreach (var page in new[] { "general", "notify", "panel" })
+                        foreach (var page in new[] { "general", "notify", "panel", "devices" })
                         {
                             dl.ShowPageFor(page);
                             Application.DoEvents();
                             SaveShot(dl, Path.Combine(dir, code + "-" + page + ".png"));
+                        }
+                        // the device editor's display rows: show, tray icon style, reset, remove
+                        var es = dl.EditorStack;
+                        var tr = dl.TrayStyleRow;
+                        if (es != null && es.Visible && tr != null)
+                        {
+                            es.AutoScrollPosition = new Point(0, Math.Max(0, tr.Top - es.AutoScrollPosition.Y - Theme.P(160)));
+                            Application.DoEvents();
+                            SaveShot(dl, Path.Combine(dir, code + "-devices-display.png"));
                         }
                         dl.Close();
                     }
                 }
             }
             finally { L.Apply(Settings.Language); }
-            // usage chart for every device
+            // usage chart for every device, and for a key with no history ("No data")
             string range = Settings.ChartRange;
-            foreach (var dv in LastSnapshot)
+            foreach (var key in LastSnapshot.Select(x => x.Key).Concat(new[] { "shot:empty" }).ToList())
                 foreach (var mode in new[] { "24h", "7d" })    // both views of the chart
                 {
                     try
@@ -511,13 +564,13 @@ namespace Arctery
                         Settings.ChartRange = mode;
                         using (var hc = new HistoryChart())
                         {
-                            hc.Key = dv.Key;
+                            hc.Key = key;
                             hc.Width = Theme.P(560);
                             hc.CreateControl();
                             using (var bmp = new Bitmap(hc.Width, hc.Height))
                             {
                                 hc.DrawToBitmap(bmp, new Rectangle(0, 0, hc.Width, hc.Height));
-                                bmp.Save(Path.Combine(dir, "chart-" + mode + "-" + Regex.Replace(dv.Key, @"[^\w\-]", "_") + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+                                bmp.Save(Path.Combine(dir, "chart-" + mode + "-" + Regex.Replace(key, @"[^\w\-]", "_") + ".png"), System.Drawing.Imaging.ImageFormat.Png);
                             }
                         }
                     }

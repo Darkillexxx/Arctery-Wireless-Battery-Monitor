@@ -94,6 +94,9 @@ namespace Arctery
             Sync(true);
         }
 
+        // snapshots: shown off screen without taking the focus
+        protected override bool ShowWithoutActivation { get { return TrayApp.Shooting; } }
+
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);

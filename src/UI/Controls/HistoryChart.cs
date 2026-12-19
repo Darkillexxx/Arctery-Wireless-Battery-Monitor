@@ -360,9 +360,10 @@ namespace Arctery
             {
                 var bar = DayBar(selDay);
                 float cx = bar.X + bar.Width / 2f;
-                string big = day.Has ? day.Used + "%" : "—";
+                // a day without data says so in grey, in place of a number that would mean nothing
+                string big = day.Has ? day.Used + "%" : L.T("chart.nodata");
                 string date = MonthDay(day.Date, ci);
-                var fBig = Theme.DisplayFont(20f, true);
+                var fBig = day.Has ? Theme.DisplayFont(20f, true) : Theme.UiFont(12f, true);
                 var fDate = Theme.UiFont(9.5f, false);
                 int wBig = Theme.Measure(big, fBig).Width, wDate = Theme.Measure(date, fDate).Width;
                 int boxW = Math.Max(wBig, wDate) + Theme.P(4);
@@ -370,7 +371,8 @@ namespace Arctery
                 int bx = right ? (int)cx - Theme.P(6) - boxW : (int)cx + Theme.P(6);
                 int top = Theme.P(62);
                 var fl = right ? TextFormatFlags.Right : TextFormatFlags.Default;
-                Theme.DrawText(g, big, fBig, acc, new Rectangle(bx, top, boxW, Theme.P(34)), fl);
+                Theme.DrawText(g, big, fBig, day.Has ? acc : Theme.Text3, new Rectangle(bx, top, boxW, Theme.P(34)),
+                               fl | (day.Has ? TextFormatFlags.Default : TextFormatFlags.Bottom | TextFormatFlags.SingleLine));
                 Theme.DrawText(g, date, fDate, Theme.Text2, new Rectangle(bx, top + Theme.P(34), boxW, Theme.P(18)), fl);
                 float barTop = day.Has ? dp.Bottom - Math.Max(Theme.P(3), dp.Height * Math.Min(100, day.Used) / 100f) : dp.Bottom;
                 using (var pen = new Pen(Color.FromArgb(200, acc), 1f))
@@ -401,9 +403,17 @@ namespace Arctery
         {
             int pad = Pad, top = TotalsTop;
             using (var pen = new Pen(Theme.Border)) g.DrawLine(pen, pad, top, Width - pad, top);
+            if (!has)
+            {
+                // no data for the period: one grey line instead of titles over a dash or a zero
+                Theme.DrawText(g, L.T("chart.nodata"), Theme.UiFont(10f, false), Theme.Text3,
+                               new Rectangle(pad, top + Theme.P(10), Width - 2 * pad, Theme.P(44)),
+                               TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                return;
+            }
             int colW = (Width - 2 * pad) / 2;
             Theme.DrawText(g, L.T("chart.used"), Theme.UiFont(9f, false), Theme.Text2, new Rectangle(pad, top + Theme.P(10), colW, Theme.P(18)), TextFormatFlags.Default);
-            Theme.DrawText(g, has ? used + "%" : "—", Theme.DisplayFont(15f, true), Theme.Text, new Rectangle(pad, top + Theme.P(28), colW, Theme.P(26)), TextFormatFlags.Default);
+            Theme.DrawText(g, used + "%", Theme.DisplayFont(15f, true), Theme.Text, new Rectangle(pad, top + Theme.P(28), colW, Theme.P(26)), TextFormatFlags.Default);
             Theme.DrawText(g, L.T("chart.chargetime"), Theme.UiFont(9f, false), Theme.Text2, new Rectangle(pad + colW, top + Theme.P(10), colW, Theme.P(18)), TextFormatFlags.Default);
             string ct = (chargeSec >= 60 ? History.Format(chargeSec / 3600.0) : L.F("t.min", 0)).Replace("≈ ", "");
             Theme.DrawText(g, ct, Theme.DisplayFont(15f, true), Theme.Text, new Rectangle(pad + colW, top + Theme.P(28), colW, Theme.P(26)), TextFormatFlags.Default);

@@ -27,7 +27,19 @@ namespace Arctery
             Focusable(AccessibleRole.ComboBox);
         }
 
-        public int Selected { get { return sel; } }
+        // setting it from code does not raise Changed
+        public int Selected
+        {
+            get { return sel; }
+            set
+            {
+                int v = Math.Max(0, Math.Min(items.Length - 1, value));
+                if (v == sel) return;
+                sel = v;
+                AccessibilityNotifyClients(AccessibleEvents.ValueChange, -1);
+                Invalidate();
+            }
+        }
 
         // Narrator reads the chosen value and hears when it changes
         protected override AccessibleObject CreateAccessibilityInstance() { return new Acc(this); }

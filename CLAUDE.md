@@ -100,6 +100,12 @@ Arctery reads request files in `%APPDATA%\Arctery` and answers there:
 - Settings → About → "Create report" → `arctery-device-report.txt` (HID devices with their report fields and
   vendor feature bytes, Bluetooth nodes with battery properties, XInput). Bluetooth addresses and serials are masked.
 
+Snapshot and self-test windows never show: `TrayApp.Offscreen(form)` puts them at -32000,-32000 with opacity 0 and an
+owner (not in Alt+Tab or the taskbar), `TrayApp.Shooting` makes them open without taking the focus, and
+`CloseShotWindows` closes whatever is left even after an error. The self-test finds the element under a click itself
+(`HitTest`) and raises Click, because WinForms only raises it for a window under the real mouse. Any new test window
+must go through `Offscreen`.
+
 Log: `%APPDATA%\Arctery\log.txt` (start lines carry the version). `dev-watch.cmd` starts a hidden helper that runs
 `install.cmd quiet` whenever `deploy.request` appears in the project folder.
 
@@ -143,7 +149,10 @@ Log: `%APPDATA%\Arctery\log.txt` (start lines carry the version). `dev-watch.cmd
 - Write commit message files without a BOM (`[IO.File]::WriteAllText`); PowerShell 5 `Set-Content -Encoding utf8`
   adds one and it ends up in the subject line.
 - Snapshots also include `confirm*.png` (the remove question in several languages), `restore*.png` (the restore
-  question), `forget-*.png` and `general-end.png` (the bottom of General with the backup rows).
+  question), `forget-*.png`, `general-end.png` (the bottom of General with the backup rows), `<lang>-devices.png` and
+  `<lang>-devices-display.png` (the editor's display rows) and `chart-*-shot_empty.png` (a chart with no data).
+- A day or period without battery data shows a grey "No data" (`chart.nodata`), never a dash or 0 %: the owner
+  rejected both.
 
 ## Open items
 

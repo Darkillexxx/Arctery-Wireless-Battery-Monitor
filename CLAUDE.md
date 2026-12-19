@@ -69,8 +69,8 @@ without asking again.
    12 h, downloads the zip, checks the SHA-256, renames the running exe to `.old`, writes the new one, starts it with
    `--updated --wait <pid>` and exits.
 
-Last released: **4.3.8** (16 December). **4.3.9** (the review fixes from the night of 17 to 18 December) is committed
-in local `main`; push and release only after the owner says so. Check `git status` and
+Last released: **4.3.8** (16 December). **4.3.9** (the review fixes from the night of 17 to 18 December, invisible test
+windows, "No data" in charts, the taskbar bar staying put) is pushed; the owner still has to publish release v4.3.9. Check `git status` and
 `api.github.com/repos/.../releases` before saying what is pending. Git pushes from a Claude session work: the owner
 signed in to Git Credential Manager once.
 
